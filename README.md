@@ -4,8 +4,6 @@
 
 **Fast Online Surface Reconstruction with 2D Gaussian Splatting**
 
-Junlin Dai · University of Chinese Academy of Sciences (UCAS)
-
 [Preprint v2](paper/Online-Instant2DGS-v2.pdf) · [Per-scene results](benchmarks/replica_8scene.csv) · [Apache-2.0](LICENSE)
 
 ## 11.41× faster mapping on Replica
@@ -95,12 +93,4 @@ Persistent CUDA Graphs replay updates on fixed-address buffers. Mode A fuses dep
 
 ## Citation
 
-```bibtex
-@misc{dai2026onlineinstant2dgs,
-  title = {{Online-Instant2DGS}: Fast Online Surface Reconstruction with {2D} Gaussian Splatting},
-  author = {Dai, Junlin},
-  year = {2026},
-  note = {Preprint v2},
-  url = {https://github.com/DJL1n/Online-Instant2DGS-public}
-}
-```
+See [CITATION.cff](CITATION.cff) for the preprint citation.
