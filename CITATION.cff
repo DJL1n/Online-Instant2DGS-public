@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "Please cite the preprint when using this release."
+title: "Online-Instant2DGS: Fast Online Surface Reconstruction with 2D Gaussian Splatting"
+authors:
+  - family-names: Dai
+    given-names: Junlin
+    affiliation: University of Chinese Academy of Sciences (UCAS)
+version: "v1.0-preprint"
+license: Apache-2.0
+url: https://github.com/DJL1n/Online-Instant2DGS-public
+preferred-citation:
+  type: unpublished
+  title: "Online-Instant2DGS: Fast Online Surface Reconstruction with 2D Gaussian Splatting"
+  authors:
+    - family-names: Dai
+      given-names: Junlin
+      affiliation: University of Chinese Academy of Sciences (UCAS)
+  year: 2026
+  notes: "Preprint v1"
+  url: https://github.com/DJL1n/Online-Instant2DGS-public/blob/v1.0-preprint/paper/Online-Instant2DGS-v1.pdf

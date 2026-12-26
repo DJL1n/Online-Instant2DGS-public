@@ -1,0 +1,23 @@
+Online-Instant2DGS
+Copyright 2026 Junlin Dai
+
+This distribution contains the v1 preprint, figures, benchmark summaries
+and documentation. Its original materials are distributed under Apache-2.0.
+It includes no training code, upstream source, binaries or datasets.
+
+Research lineage and evaluation
+* InstantGS, Jongyoon Kim and Jungdam Won, arXiv:2612.29510.
+  https://github.com/jonggul2/InstantGS (Apache-2.0).
+  The graph cache, kernel argument updates and sorting infrastructure
+  originate upstream.
+* Instant2DGS contributors, https://github.com/cskrren/Instant2DGS.
+  The InstantGS-derived 2D core is Apache-2.0. The separate GGGS
+  refinement integration has non-commercial research and evaluation
+  terms and is not distributed here.
+* PRBonn 2DGS-SLAM, Xingguang Zhong et al., IEEE Transactions on
+  Robotics, 2026. https://github.com/PRBonn/2DGS-SLAM (MIT).
+  Copyright (c) 2026 Photogrammetry & Robotics Lab, University of Bonn.
+  Used as a fixed-pose mapping baseline.
+
+Upstream packages and datasets remain subject to their respective terms.
+This release grants no rights to third-party code or datasets.
