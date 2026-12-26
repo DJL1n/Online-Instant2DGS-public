@@ -5,8 +5,9 @@ authors:
   - family-names: Dai
     given-names: Junlin
     affiliation: University of Chinese Academy of Sciences (UCAS)
-version: "v1.0-preprint"
+version: "v2"
 license: Apache-2.0
+repository-code: https://github.com/DJL1n/Online-Instant2DGS-public
 url: https://github.com/DJL1n/Online-Instant2DGS-public
 preferred-citation:
   type: unpublished
@@ -16,5 +17,5 @@ preferred-citation:
       given-names: Junlin
       affiliation: University of Chinese Academy of Sciences (UCAS)
   year: 2026
-  notes: "Preprint v1"
-  url: https://github.com/DJL1n/Online-Instant2DGS-public/blob/v1.0-preprint/paper/Online-Instant2DGS-v1.pdf
+  notes: "Preprint v2"
+  url: https://github.com/DJL1n/Online-Instant2DGS-public

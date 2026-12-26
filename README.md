@@ -1,113 +1,93 @@
-# Online-Instant2DGS: Persistent-Graph Online 2D Gaussian Splatting with Fused Geometric Supervision
+# Online-Instant2DGS
 
-<p align="center">
-  <b>Junlin Dai</b><br>
-  University of Chinese Academy of Sciences (UCAS)<br><br>
-  <a href="https://doi.org/10.5281/zenodo.25645829"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25645829.svg" alt="Zenodo DOI for v1.0-preprint"></a>
-  <a href="paper/Online-Instant2DGS-v1.pdf"><img src="https://img.shields.io/badge/Preprint-PDF%20(v1)-b31b1b.svg" alt="Preprint PDF"></a>
-  <a href="#benchmark-results"><img src="https://img.shields.io/badge/Benchmark-Replica%208--Scene-2e7d32.svg" alt="Benchmark"></a>
-  <a href="#acknowledgments-and-lineage"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="License"></a>
-</p>
+**Fast Online Surface Reconstruction with 2D Gaussian Splatting**
+Junlin Dai · University of Chinese Academy of Sciences (UCAS)
 
-> **Release Note (Dec 2026):** This repository hosts the **v1 Preprint PDF** and verified **benchmark results** for *Online-Instant2DGS*. We plan to submit to arXiv when registration reopens on Dec 28, 2026. A clean-room open-source CUDA backend built directly atop InstantGS is being prepared for the next release.
+[Preprint v2](paper/Online-Instant2DGS-v2.pdf) · [Replica results](benchmarks/replica_8scene.csv) · [Apache-2.0](LICENSE)
 
----
+Online-Instant2DGS updates an explicit surface map from posed RGB-D frames. On one RTX 3090 with fixed ground-truth poses across eight Replica scenes it averages **36.09 ms/frame**, **93.842% mesh F1** and **1,450 MiB** of sampled GPU memory. Synchronous mapping is **11.41×** faster than black-background 2DGS-SLAM and **11.48×** faster than its native white-background configuration.
 
-## Overview
+![Online-Instant2DGS mapping pipeline](assets/fig2_architecture.png)
 
-Inspired by sub-second graph-captured splatting engines such as **InstantGS**, **Online-Instant2DGS** brings persistent CUDA Graph execution and quantized optimization to **online 2D Gaussian Splatting (2DGS)** for low-latency explicit surface reconstruction.
+## Implementation
 
-Directly streaming an offline pure-photometric fast-path 2DGS engine exposes three structural challenges:
+We implemented the planar disk operators from the 2D Gaussian Splatting formulation on [InstantGS at e2a14b9](https://github.com/jonggul2/InstantGS/tree/e2a14b9df502f1dc5222d28f2b1e26707de389a2). The engine inherits graph caching, kernel argument updates, sorting infrastructure and quantized optimization from InstantGS. See [NOTICE](NOTICE) for attribution.
 
-1. **Streaming Geometric Collapse:** Online 2DGS uses zero-thickness surfels without a post-hoc offline refinement stage. On a 43-keyframe TUM `fr1/desk` diagnostic stream, mean covered depth MAE worsens from **52.33 mm** at 15 steps/keyframe to **109.82 mm** at 210 steps/keyframe under pure photometric optimization. In separate single runs, the 95th percentile of the major semi-axis grows 3.5×. We observe grazing angles and near-camera predictions that can block alpha-gated seeding.
-2. **Cross-Frame Graph Thrashing:** Per-frame workspace teardown combined with intra-frame sorting topology switches (18-node vs. 16-node graphs) triggers repeated `cudaGraphInstantiate` rebuilds (222 builds across 111 pushes).
-3. **In-Place Pose Update Disruptions:** A global reset after external SE(3) corrections discards quantized optimizer states and compiled graphs.
+- **Adjugate ray–plane factorization** caches cross products per disk and view, then accumulates pixel gradients before one vector–Jacobian product per visible disk.
+- **Circular backward traversal** reuses 32 diagonal prefixes per bucket. The profiled kernel uses 128 registers per thread with no reported spills.
+- **Conic tile filtering** tests small boxes exactly and distributes conservative filtering across a warp above 128 tiles.
+- **Five-pass radix sorting** uses bounded depth keys that saturate at 16 m. The benchmark evaluates ground-truth depth below 8 m.
 
-**Online-Instant2DGS** addresses these bottlenecks through:
+Persistent CUDA Graphs replay updates on fixed-address buffers. Mode A fuses depth and soft scale gradients into quantized Adam without extra persistent per-disk state. Mode B exports five gradient groups for verification.
 
-- **Persistent Multi-Topology CUDA Graphs & Slot-Based Streaming I/O (T1 + T2):** Zero graph rebuilds after frame 2 across the eight Replica runs, pinned fixed-address RGB-D window/history slots, and GPU CUB seed lifting (`2.113 -> 0.062 ms` P50 on `Desk-111`).
-- **Single-Pass Fused Geometric Supervision (M2):** Analytical observed-depth L1/Huber gradients and an in-place soft major-axis scale penalty fused directly into the quantized Adam CUDA backward pass (`0 B` extra persistent per-surfel state, verified against FP64 central differences and multi-bucket PyTorch gradients).
-- **Budget-Agnostic Piecewise Geometric LR & In-Place SE(3) Retention:** Stabilizes long-budget depth (`36.27 -> 35.01 mm` from 15 to 210 steps on `Desk-43`) while preserving short-budget appearance and retaining quantized optimizer states and compiled graphs (`0` rebuilds) across the tested SE(3) pose updates.
+## Build and test
 
-<p align="center">
-  <img src="assets/fig2_architecture.png" width="76%" alt="Online-Instant2DGS Architecture">
-</p>
+Use Linux, an NVIDIA GPU, CUDA-enabled PyTorch, the CUDA toolkit with `nvcc` and CUB, a C++17 host compiler and GNU Make. The [Makefile](Makefile) targets `sm_86` (RTX 3090). The regression environment uses Python 3.10, PyTorch 2.6.0 and CUDA 12.4. Install a compatible PyTorch build first and confirm that `torch.cuda.is_available()` is true.
 
----
+From the repository root, install the Python dependencies and run the synthetic suite. No dataset is required.
 
-## Release Status
+```bash
+python -m pip install numpy scipy opencv-python-headless trimesh open3d
+bash gate.sh
+```
 
-- [x] **Preprint v1 PDF** (`paper/Online-Instant2DGS-v1.pdf`)
-- [x] **Verified Replica 8-Scene & Diagnostic Benchmark Summaries** (`benchmarks/`)
-- [ ] **arXiv v1 Identifier** (to be linked when assigned)
-- [ ] **Clean-Room Open-Source CUDA Backend & Reproducibility Scripts** (in progress)
+The default command builds `build/libdisc.so` and exercises rendering, gradients, resource limits, graph reuse and pose corrections. For a slower run of the same suite under NVIDIA Compute Sanitizer, use `bash gate.sh --memcheck`.
 
----
+## Prepare Replica
 
-## Benchmark Results
+Follow the [NICE-SLAM Replica instructions](https://github.com/cvg/nice-slam#replica) for the RGB-D sequences generated by the iMAP authors. Run their download script from the NICE-SLAM checkout. Follow the dataset terms and credit the data authors. Return here and set `REPLICA_ROOT` to the extracted directory containing the calibration and ground-truth meshes. Check the following layout before running.
 
-### 1. Replica 8-Scene Fixed-GT Keyframe Benchmark (Single RTX 3090)
+```text
+$REPLICA_ROOT/
+├── cam_params.json
+├── room0_mesh.ply
+└── room0/
+    ├── traj.txt
+    └── results/
+        ├── frame000000.jpg
+        ├── depth000000.png
+        └── ...
+```
 
-Evaluated on all 8 Replica scenes (`1200×680`, 200 mapping / 200 interleaved test views, 300 init + 15 steps/keyframe, NICE-SLAM frustum culling across all 2,000 poses, 10 cm ICP, 5 cm F1). Memory reports the maximum end-of-frame driver-reported usage (MiB).
+The `camera` object in `cam_params.json` supplies `w`, `h`, `fx`, `fy`, `cx`, `cy` and `scale`. The evaluator expects equal focal lengths, a centered principal point, 2,000 camera poses and zero-indexed color and 16-bit depth pairs per scene.
 
-Depth L1 uses only the ground-truth mask `0.1 < Z < 8 m`. For TSDF fusion, both methods export expected depth (zero-based channel 3) after a finiteness check, with no opacity, predicted-range or ground-truth mask before Open3D (depth scale 1, depth truncation 30 m, voxel size 5/512 m, TSDF truncation 4 cm). Synchronous mapping includes initialization and excludes tracking, decoding, evaluation and meshing. Views per step and cache policies differ.
+## Reproduce room0
 
-| Method (8-Scene Mean) | PSNR (dB) ↑ | SSIM ↑ | Depth L1 (mm) ↓ | Acc / Comp (cm) ↓ | Culled F1 (%) ↑ | Map Time (s) ↓ | ms / Frame ↓ | Mem (MiB) ↓ | Graph Rebuilds (after f2) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| PRBonn 2DGS-SLAM (Black BG) | 29.05 | 0.8956 | 7.95 | 1.394 / 3.037 | 93.59 | 85.33 | 426.67 | 5,229 | — |
-| PRBonn 2DGS-SLAM (Native White BG) | 27.88 | 0.8923 | 8.13 | — | 93.57 | 83.16 | 415.80 | 5,206 | — |
-| **Online-Instant2DGS (Ours)** | **35.76** | **0.9583** | **3.19** | **1.323 / 3.012** | **93.81** | **7.79** | **38.94** | **1,763** | **0** |
+```bash
+make -j3
+python -m tests.regression
+python replica.py "$REPLICA_ROOT" room0 --out outputs
+python mesh.py "$REPLICA_ROOT" outputs/room0
+```
 
-- **10.96×** faster synchronous mapping than PRBonn 2DGS-SLAM under unified black background (**10.68×** vs. native white background), **66.3%** lower driver memory, **+6.71 dB** PSNR, and **59.8%** lower expected-depth L1 across all 8 scenes.
-- **Offline Pure-Photometric Reference (`Instant2DGS`, 999 updates, no post-hoc refine):** On the same 200 frames of `room0` / `office0`, offline pure-photometric training reaches high PSNR (`37.19 / 43.08 dB`) but yields `91.31 / 31.81 mm` depth L1 and `53.76% / 75.15%` culled Mesh F1 (vs. our `4.45 / 1.94 mm` and `93.63% / 96.86%`).
-- Full per-scene numbers are provided in [`benchmarks/replica_8scene_summary.csv`](benchmarks/replica_8scene_summary.csv).
+## Evaluate all eight scenes
 
-### 2. Multi-Budget Geometric Stability (`Desk-43`, 3-Run Mean)
+```bash
+set -e
+for scene in room0 room1 room2 office0 office1 office2 office3 office4; do
+  python replica.py "$REPLICA_ROOT" "$scene" --out outputs
+  python mesh.py "$REPLICA_ROOT" "outputs/$scene"
+done
+```
 
-PRBonn selects 43 mapping keyframes from the first 100 stride-two samples of TUM `fr1/desk`. The remaining 57 are test views. After 300 initialization steps, the per-keyframe budget varies below. Both desk protocols measure covered MAE where `0 < Z < 8 m` and `alpha >= 0.5`.
+Each run writes files under `outputs/<scene>/`. Rerunning a scene replaces its outputs.
 
-<p align="center">
-  <img src="assets/fig1_stability.png" width="66%" alt="Streaming Geometric Collapse vs. Online-Instant2DGS">
-</p>
+- `mapping.json` records the view split, update timings, held-out metrics and summary.
+- `expected.bin` contains the 200 expected-depth maps in mapping order as float32 values. Keep it until mesh evaluation finishes.
+- `visible.json` reports frustum-culled mesh metrics, including the ICP-aligned scores.
 
-| Strategy (PSNR dB / Covered MAE mm) | 15 Steps | 60 Steps | 120 Steps | 210 Steps |
-| :--- | :---: | :---: | :---: | :---: |
-| Pure Photometric (T2) | 17.95 / 52.33 | 17.86 / 69.38 | 17.40 / 83.93 | 16.84 / 109.82 |
-| Fused L1 + Scale (Fixed 0.2× LR) | 16.44 / 36.22 | 17.05 / 34.18 | 17.14 / 35.01 | 17.10 / 37.09 |
-| **Fused L1 + Scale + Piecewise LR (Ours)** | **17.57 / 36.27** | **17.30 / 34.72** | **17.06 / 34.79** | **16.75 / 35.01** |
+Compare the results with **Table 1** of the [v2 preprint](paper/Online-Instant2DGS-v2.pdf) and the [per-scene CSV](benchmarks/replica_8scene.csv). The commands reproduce the `Ours` rows. The `PR-Blk` and `PR-Wht` rows report the black and native white backgrounds of 2DGS-SLAM.
 
-### 3. Single-System Per-Frame Latency & SE(3) Recovery (`Desk-111`, 640×480)
-
-TUM `fr1/desk` at stride four with every fifth sample held out gives 111 pushes and 27 test views.
-
-- **Latency progression (12 steps/frame, 3-round median over the last 110 pushes):** Initial online wrapper `19.46 ms` P50 (`222` graph builds) → **T1 Persistent** `14.89 ms` (`3` builds, `0` after frame 2) → **+M2 Fused Geometry** `17.51 ms` (MAE `68.87 -> 49.85 mm`) → **+T2 Fast I/O & GPU CUB Seeding** **`13.85 ms` P50 / `19.78 ms` P95** (`49.76 mm` MAE).
-- **SE(3) perturbation recovery (6 paired replays, 30 steps):** At prefixes of 35, 65 and 95 pushes, we perturb the last 20 poses in both directions. In-place state retention improves over global reset (`17.14 vs. 16.88 dB`, `54.41 vs. 55.23 mm`) with **0** graph rebuilds (vs. 2).
-
-[Download the ablation and diagnostic summaries](benchmarks/ablations_summary.json).
-
----
-
-## Acknowledgments and Lineage
-
-Our v1 experimental prototype builds directly upon the Apache-2.0 CUDA infrastructure of:
-
-- **InstantGS** — Jongyoon Kim & Jungdam Won, *InstantGS: Redesigning 3D Gaussian Splatting for Subsecond Training* ([arXiv:2612.29510](https://arxiv.org/abs/2612.29510), [`jonggul2/InstantGS`](https://github.com/jonggul2/InstantGS))
-- **Instant2DGS** — Community 2DGS port of InstantGS ([`cskrren/Instant2DGS`](https://github.com/cskrren/Instant2DGS), Apache-2.0 core)
-
-We explicitly separate upstream fast-path rasterizer throughput from our online persistence, streaming I/O, and fused geometric supervision contributions in Section 5.2 of the preprint. We also thank the authors of **2DGS** (Huang et al., SIGGRAPH 2024), **PRBonn 2DGS-SLAM** (Zhong et al., IEEE T-RO 2026), and **NICE-SLAM** for their open-source evaluation protocols.
-
----
+The benchmark uses 200 mapping frames and 200 interleaved test views, 300 initialization steps and 15 steps per subsequent update. Synchronous timing includes initialization and excludes tracking and mesh extraction. Memory is the largest end-of-frame driver sample. Depth L1 uses all pixels with ground-truth depth strictly between 0.1 and 8 m. TSDF fusion uses expected depth without an opacity cutoff. Mesh F1 uses a 5 cm threshold after frustum culling and 10 cm ICP alignment.
 
 ## Citation
 
-If you find this preprint or analysis useful in your research, please cite:
-
 ```bibtex
-@misc{onlineinstant2dgs2026,
-  title  = {Online-Instant2DGS: Fast Online Surface Reconstruction with 2D Gaussian Splatting},
-  author = {Junlin Dai},
-  year   = {2026},
-  howpublished = {\url{https://github.com/DJL1n/Online-Instant2DGS-public}},
-  note   = {Preprint v1}
+@misc{dai2026onlineinstant2dgs,
+  title = {{Online-Instant2DGS}: Fast Online Surface Reconstruction with {2D} Gaussian Splatting},
+  author = {Dai, Junlin},
+  year = {2026},
+  note = {Preprint v2},
+  url = {https://github.com/DJL1n/Online-Instant2DGS-public}
 }
 ```
