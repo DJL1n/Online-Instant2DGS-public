@@ -6,7 +6,18 @@
 
 [Preprint v2](paper/Online-Instant2DGS-v2.pdf) · [Per-scene results](benchmarks/replica_8scene.csv) · [Apache-2.0](LICENSE)
 
-## 11.41× faster mapping on Replica
+## v3 preview · 15.46× faster map updates in ActiveGS
+
+On Replica **office0**, ActiveGS mapped **375 views instead of 176** under the same 300-second mission budget. Online-Instant2DGS v3 also reduced candidate-view rendering time from 2.214 to 0.522 ms (4.24×).
+
+| ActiveGS mapper | ms/update ↓ | Views ↑ | PSNR (dB) ↑ | Depth MAE (mm) ↓ | Mesh F1 @ 2 cm (%) ↑ | Wall time (s) ↓ |
+|:--|--:|--:|--:|--:|--:|--:|
+| Original | 782.14 | 176 | 36.58 | 5.748 | 97.620 | 303.03 |
+| **Online-Instant2DGS v3** | 50.58 | 375 | 38.94 | 4.115 | 97.934 | 292.03 |
+
+One mission per mapper on one RTX 3090, with the same planner and seed. The agents followed different paths and collected different views, which also affects quality. Full mission wall time improved by **1.038×**. [Protocol and matched-input replay](integrations/activegs/) · Adapter code pending release.
+
+## v2 · 11.41× faster mapping on Replica
 
 Online-Instant2DGS reconstructs surfaces from posed RGB-D frames in **36.09 ms/frame**, compared with **411.91 ms/frame** for 2DGS-SLAM under the same black background. That is **8.8% of the mapping time** with comparable mesh F1.
 
@@ -25,7 +36,7 @@ Mean over eight Replica scenes on one RTX 3090 with fixed ground-truth poses. Ti
 | Project | Mapping support |
 |:--|:--|
 | [2DGS-SLAM](integrations/2dgs-slam/) | Replica comparison and RGB-D keyframe conversion |
-| [ActiveGS](integrations/activegs/) | Planned |
+| [ActiveGS](integrations/activegs/) | v3 tested on Replica office0 · results available, code pending |
 | [4DTAM](integrations/4dtam/) | Planned |
 | [GauS-SLAM](integrations/gaus-slam/) | Planned |
 
