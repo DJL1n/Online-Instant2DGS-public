@@ -6,6 +6,8 @@ authors:
     given-names: Junlin
     affiliation: University of Chinese Academy of Sciences (UCAS)
 version: "v3.0"
+doi: "10.5281/zenodo.25659551"
+date-released: 2026-12-26
 license: Apache-2.0
 repository-code: https://github.com/DJL1n/Online-Instant2DGS-public
 url: https://github.com/DJL1n/Online-Instant2DGS-public
