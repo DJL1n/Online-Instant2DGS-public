@@ -108,18 +108,6 @@ template <int B>
 using CameraImageIndicesFor = CameraImageIndicesOf<(B <= 4 ? 4 : kMaxBatchViews)>;
 
 template <typename T>
-__host__ __device__ __forceinline__ T exponentBlockFirstGaussian(const T index)
-{
-	return index & ~static_cast<T>(kExponentBlockGaussians - 1);
-}
-
-template <typename T>
-__host__ __device__ __forceinline__ T wholeExponentBlocks(const T gaussian_count)
-{
-	return exponentBlockFirstGaussian(gaussian_count + static_cast<T>(kExponentBlockGaussians - 1));
-}
-
-template <typename T>
 __host__ __device__ __forceinline__ T visibilityWords(const T gaussian_count)
 {
 	return (gaussian_count + 31) >> 5;
@@ -136,17 +124,4 @@ __host__ __device__ __forceinline__ unsigned int pcgHash(const unsigned int inpu
 	const unsigned int state = input * 747796405u + 2891336453u;
 	const unsigned int word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
 	return (word >> 22u) ^ word;
-}
-
-namespace ADAM::main_groups
-{
-constexpr int kMaxComponents = 4;
-
-// Bytes of a block's exponent record: one signed byte per component for moment1, then for the root.
-static_assert(kGroupExponentBytes == 2 * kMaxComponents, "a record holds both moments' component exponents");
-
-__host__ __device__ __forceinline__ long long recordOffset(const long long block_first_gaussian)
-{
-	return block_first_gaussian / kExponentBlockGaussians * kGroupExponentBytes;
-}
 }

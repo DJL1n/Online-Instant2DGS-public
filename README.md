@@ -6,7 +6,19 @@
 
 [Preprint v2](paper/Online-Instant2DGS-v2.pdf) · [Per-scene results](benchmarks/replica_8scene.csv) · [Apache-2.0](LICENSE)
 
-## v3 preview · 15.46× faster map updates in ActiveGS
+## v3 · 16.31× faster mapping on Replica
+
+Online-Instant2DGS reconstructs surfaces from posed RGB-D frames in **25.25 ms/frame**, compared with **411.91 ms/frame** for 2DGS-SLAM under the same black background. That is **6.1% of the mapping time** with comparable mesh F1.
+
+| Method | ms/frame ↓ | PSNR (dB) ↑ | Depth L1 (mm) ↓ | Mesh F1 (%) ↑ | Memory (MiB) ↓ |
+|:--|--:|--:|--:|--:|--:|
+| **Online-Instant2DGS (ours)** | **25.25** | **35.74** | **3.215** | **93.918** | **1,488** |
+| 2DGS-SLAM (black) | 411.91 | 29.05 | 7.936 | 93.602 | 5,223 |
+| 2DGS-SLAM (native white) | 414.16 | 27.85 | 8.127 | 93.540 | 5,163 |
+
+Mean over eight Replica scenes on one RTX 3090 with fixed ground-truth poses. Timing covers mapping only and excludes tracking and mesh extraction. The [v3 benchmark](benchmarks/replica_8scene.csv) uses the original same-GPU baseline measurements. The [paper](paper/Online-Instant2DGS-v2.pdf) and [archived code](https://doi.org/10.5281/zenodo.25650278) describe v2.
+
+## 15.46× faster map updates in ActiveGS
 
 On Replica **office0**, ActiveGS with v3 mapped **2.13× as many views** (375 vs. 176) and travelled **2.37× as far** (176.7 vs. 74.6 m) in the same 300-second mission budget. Online-Instant2DGS v3 also reduced candidate-view rendering time from 2.214 to 0.522 ms (4.24×).
 
@@ -15,32 +27,18 @@ On Replica **office0**, ActiveGS with v3 mapped **2.13× as many views** (375 vs
 | Original | 782.14 | 176 | 36.58 | 5.748 | 97.620 | 303.03 |
 | **Online-Instant2DGS v3** | 50.58 | 375 | 38.94 | 4.115 | 97.934 | 292.03 |
 
-One mission per mapper on one RTX 3090, with the same planner and seed. The agents followed different paths and collected different views, which also affects quality. Full mission wall time improved by **1.038×**. [Protocol and matched-input replay](integrations/activegs/) · Adapter code pending release.
+One mission per mapper on one RTX 3090, with the same planner and seed. The agents followed different paths and collected different views, which also affects quality. The 300-second budget includes simulated travel. Wall-clock speedup was **1.038×**. [Protocol and matched-input replay](integrations/activegs/) · [Run ActiveGS](integrations/activegs/#quick-start)
 
-**Fixed trajectory.** Replaying the same 176 RGB-D frames cut mapping time from **138.50 s to 8.49 s (16.32×)**. PSNR stayed close and mesh F1 improved, while depth MAE and LPIPS worsened.
+**Same 176 RGB-D inputs.** In a separate replay on the original trajectory, v3 reduced mapping time from **137.21 s to 7.85 s (17.48×)**. PSNR rose from 36.46 to 38.72 dB and depth MAE fell from 5.81 to 4.50 mm.
 
 ![ActiveGS on office0. At the 300-second checkpoint, v3 travelled 176.7 m versus 74.6 m and reached 38.94 versus 36.58 dB.](assets/activegs_office0.svg)
-
-## v2 · 11.41× faster mapping on Replica
-
-Online-Instant2DGS reconstructs surfaces from posed RGB-D frames in **36.09 ms/frame**, compared with **411.91 ms/frame** for 2DGS-SLAM under the same black background. That is **8.8% of the mapping time** with comparable mesh F1.
-
-| Method | ms/frame ↓ | PSNR (dB) ↑ | Depth L1 (mm) ↓ | Mesh F1 (%) ↑ | Memory (MiB) ↓ |
-|:--|--:|--:|--:|--:|--:|
-| **Online-Instant2DGS (ours)** | **36.09** | **35.72** | **3.281** | **93.842** | **1,450** |
-| 2DGS-SLAM (black) | 411.91 | 29.05 | 7.936 | 93.602 | 5,223 |
-| 2DGS-SLAM (native white) | 414.16 | 27.85 | 8.127 | 93.540 | 5,163 |
-
-Mean over eight Replica scenes on one RTX 3090 with fixed ground-truth poses. Timing covers mapping only and excludes tracking and mesh extraction. See [Table 1](paper/Online-Instant2DGS-v2.pdf) and the [per-scene CSV](benchmarks/replica_8scene.csv).
-
-![Online-Instant2DGS mapping pipeline](assets/fig2_architecture.png)
 
 ## Integrations
 
 | Project | Mapping support |
 |:--|:--|
 | [2DGS-SLAM](integrations/2dgs-slam/) | Replica comparison and RGB-D keyframe conversion |
-| [ActiveGS](integrations/activegs/) | v3 tested on Replica office0 · results available, code pending |
+| [ActiveGS](integrations/activegs/) | Active exploration, fixed-trajectory replay and evaluation on Replica office0 |
 | [4DTAM](integrations/4dtam/) | Planned |
 | [GauS-SLAM](integrations/gaus-slam/) | Planned |
 
@@ -79,7 +77,7 @@ The `camera` object in `cam_params.json` supplies `w`, `h`, `fx`, `fy`, `cx`, `c
 
 ```bash
 make -j3
-python -m tests.regression
+python -m tests.gate
 python replica.py "$REPLICA_ROOT" room0 --out outputs
 python mesh.py "$REPLICA_ROOT" outputs/room0
 ```
@@ -113,7 +111,16 @@ We implemented the planar disk operators from the 2D Gaussian Splatting formulat
 - **Conic tile filtering** tests small boxes exactly and distributes conservative filtering across a warp above 128 tiles.
 - **Five-pass radix sorting** uses bounded depth keys that saturate at 16 m. The benchmark evaluates ground-truth depth below 8 m.
 
-Persistent CUDA Graphs replay updates on fixed-address buffers. Mode A fuses depth and soft scale gradients into quantized Adam without extra persistent per-disk state. Mode B exports five gradient groups for verification.
+v3 stores scaled Adam moments in FP16 and skips low-residual tiles during mapping. Every fourth step starting at step one runs a dense update. Set `gate_threshold=0` to disable skipping. Normal supervision is optional and off for the Replica benchmark.
+
+For external optimizers, [the API examples](tests/api.py) cover pose gradients, external disk parameters and normal gradients. Use each mapper on a single CUDA stream and reusable buffers. Consume a cached forward pass once and copy borrowed results before the next call.
+
+<details>
+<summary>Earlier mapping architecture (v2)</summary>
+
+![v2 mapping pipeline](assets/fig2_architecture.png)
+
+</details>
 
 ## Citation and acknowledgments
 
@@ -124,5 +131,6 @@ Please also cite the following papers when your work builds on them.
 - [InstantGS](https://github.com/jonggul2/InstantGS) for the CUDA training infrastructure.
 - [2D Gaussian Splatting](https://github.com/hbb1/2d-gaussian-splatting#citation) for the planar surface representation.
 - [2DGS-SLAM](https://github.com/PRBonn/2DGS-SLAM) if you use its mapper or report comparisons with it.
+- [ActiveGS](https://github.com/dmar-bonn/active-gs) if you use the exploration adapter.
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and attribution.

@@ -1,4 +1,4 @@
-Online-Instant2DGS v2
+Online-Instant2DGS v3
 Copyright 2026 Junlin Dai
 Distributed under the Apache License, Version 2.0. See LICENSE.
 
@@ -20,3 +20,10 @@ PRBonn 2DGS-SLAM by Xingguang Zhong et al., IEEE Transactions on Robotics,
 2026 (https://github.com/PRBonn/2DGS-SLAM, MIT) is a mapping baseline.
 Mesh evaluation follows the NICE-SLAM frustum-culling protocol.
 Datasets, baselines and external tools are not distributed here.
+
+Version 3 adds FP16 moment storage, residual-based tile skipping, optional
+normal supervision and gradients for external parameters and camera poses.
+The optional adapter integrates ActiveGS (Copyright 2024 dmar-bonn, MIT)
+at https://github.com/dmar-bonn/active-gs/tree/558121a00b2eca84d9851a609e99ebb8e26ea2d8.
+ActiveGS, Habitat, their extensions and datasets are obtained separately
+and remain subject to their own license terms.

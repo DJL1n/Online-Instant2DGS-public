@@ -5,6 +5,7 @@ __global__ void resetCUDA(const __grid_constant__ Workspace w, radix_sort::Clear
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i < c.head_words)
         c.base[i] = 0;
+    if(i<12) w.dpose[i]=0.f;
     if (i < w.batch * w.nt)
         w.range[i] = {0, 0};
     if (!i)
@@ -99,11 +100,12 @@ __global__ void projectCUDA(const __grid_constant__ Workspace w) {
     int k = i + b * w.count;
     Frame f{};
     Plane t{};
-    if (i < *w.active) {
+    if (i < (w.external_map ? w.count : *w.active)) {
         f = makeFrame(w.x, i, w.k, w.views[b].pose, w.square);
         if (f.rect.z) {
             w.frame[k] = t = factor(f);
             w.grad[k] = {};
+            if(w.lambda_n>0) w.normal_grad[k]={};
         }
         w.live[k] = 0;
     }
@@ -165,10 +167,11 @@ __global__ void countCUDA(const __grid_constant__ Workspace w, bool train) {
         w.stats[3]++;
     }
 }
-__global__ void rangesCUDA(const __grid_constant__ Workspace w) {
+__global__ void rangesCUDA(const __grid_constant__ Workspace w, bool resolve) {
     int n = *w.pair_count;
     for (int j = blockIdx.x * blockDim.x + threadIdx.x; j < n; j += blockDim.x * gridDim.x) {
         int t = w.order[j] >> 48;
+        if (resolve) w.keys[j]=w.order[j]>>24;
         if (!j || t != (w.order[j - 1] >> 48))
             w.range[t].x = j;
         if (j == n - 1 || t != (w.order[j + 1] >> 48))
@@ -176,3 +179,20 @@ __global__ void rangesCUDA(const __grid_constant__ Workspace w) {
     }
 }
 } // namespace disc
+
+namespace disc {
+// Stable secondary surfel ID for external VJPs. Immutable run labels in dead sort input.
+// A unique writer per equal-depth run; no writes to adjacent runs.
+__global__ void resolveTiesCUDA(const __grid_constant__ Workspace w) {
+    const int n=*w.pair_count;
+    for(int j=blockIdx.x*blockDim.x+threadIdx.x;j+1<n;j+=gridDim.x*blockDim.x){
+        auto key=w.keys[j];
+        if(key!=w.keys[j+1] || (j && w.keys[j-1]==key)) continue;
+        for(int k=j+1;k<n && w.keys[k]==key;k++){
+            auto x=w.order[k];int i=k;
+            while(i>j && w.order[i-1]>x){w.order[i]=w.order[i-1];--i;}
+            w.order[i]=x;
+        }
+    }
+}
+}

@@ -1,14 +1,14 @@
 #pragma once
 #include <cuda_fp16.h>
 #include "rasterizer/surfel_sample.cuh"
-#include "rasterizer/kernels.h"
+
 #include "rasterizer/projection.cuh"
 namespace disc {
 __device__ inline int packed(const Workspace &w, int id) {
     int h = w.k.height, x = id % w.k.width, row = id / w.k.width;
     return ((row / h) * 3 * pixel2Rows(h) + (row % h) / 2) * 2 * w.k.width + x * 2 + (row % h) % 2;
 }
-constexpr int span = FORWARD::bucketSpan<int>(shift);
+constexpr int span = (1 << shift);
 __device__ inline bool pixel(Workspace w, TileGrid grid, int tile, Ray &r, int &id) {
     auto a = tileCamera<false>(tile >= w.nt ? tile - w.nt : tile, grid);
     int x = a.tile_x * BLOCK_X + threadIdx.x % BLOCK_X;
@@ -21,18 +21,40 @@ __device__ inline int surfel(Workspace w, int pos) { return int(w.order[pos] & 0
 // Lane l begins at pixel 31-l. Each bucket carries its regular prefix
 // and the 32 diagonal initial states. Store as coalesced planes of FP32.
 constexpr int prefixStride = BLOCK_SIZE + span;
-static_assert(BLOCK_SIZE == 64 && span == 32 && sizeof(Prefix) == 5 * sizeof(float));
-__device__ inline void storePrefix(const Workspace &w, int b, int p, Prefix v) {
-    auto t = reinterpret_cast<float *>(w.prefix + size_t(b) * prefixStride);
+static_assert(BLOCK_SIZE == 64 && span == 32 && sizeof(Prefix) == 8 * sizeof(float));
+// Five FP32 planes per reserved bucket. Normal training uses eight planes
+// per occupied bucket in the very same arena. In unusually dense frames
+// reconstruct uncached states from sorted tile hits; never truncate a tile.
+template<bool N> __device__ inline void storePrefix(const Workspace &w, int b, int p, Prefix v) {
+    if constexpr(N) if (b >= w.buckets*5/8) return;
+    float *t = w.prefix + size_t(b) * prefixStride * (N?8:5);
     t[p] = v.t;
+    if constexpr(N) reinterpret_cast<float3*>(t+5*prefixStride)[p]=v.normal;
     reinterpret_cast<float4 *>(t + prefixStride)[p] = vec(v.rgb, v.z);
 }
-__device__ inline Prefix loadPrefix(const Workspace &w, int b, int p) {
-    auto t = reinterpret_cast<const float *>(w.prefix + size_t(b) * prefixStride);
+template<bool N> __device__ __forceinline__ Prefix loadPrefix(const Workspace &w, int b, int p,
+        int x, int y, int view, int start, int end) {
+    if constexpr(N) if(b >= w.buckets*5/8) {
+        Prefix state{1.f};
+        Ray r=ray(w.k,x,y);
+        for(int j=start;j<end;++j) {
+            Plane f=w.frame[view*w.count+surfel(w,j)];
+            float a=sample(f,r).alpha;
+            if (!a) continue;
+            float weight=state.t*a;
+            float3 nn={f.cx.z,f.cy.z,f.c0.z};
+            state.normal=add(state.normal,mul(nn,-copysignf(weight*rsqrtf(inner(nn,nn)),f.c0.w)));
+            state.rgb=add(state.rgb,mul(xyz3(f.rgba),weight));
+            state.z+=weight*sample(f,r).z;
+            state.t*=1.f-a;
+        }
+        return state;
+    }
+    const float *t = w.prefix + size_t(b) * prefixStride * (N?8:5);
     float4 v = reinterpret_cast<const float4 *>(t + prefixStride)[p];
-    return {t[p], xyz3(v), v.w};
+    return {t[p], xyz3(v), v.w,N?reinterpret_cast<const float3*>(t+5*prefixStride)[p]:float3{}};
 }
-template <bool training> __device__ inline void walk(Workspace w, TileGrid grid) {
+template <bool training,bool N=false> __device__ inline void walk(Workspace w, TileGrid grid) {
     int tile = blockIdx.x, id;
     int2 range = w.range[tile];
     unsigned first = 0;
@@ -42,6 +64,8 @@ template <bool training> __device__ inline void walk(Workspace w, TileGrid grid)
         if (!threadIdx.x) {
             start = nb ? atomicAdd(w.nb, nb) : 0;
             w.bucket_end[tile] = start;
+            if constexpr(N) if (nb && start+nb>w.buckets*5/8)
+                atomicAdd(w.tile_stats+2,1ull);
         }
         __syncthreads();
         first = start;
@@ -74,7 +98,7 @@ template <bool training> __device__ inline void walk(Workspace w, TileGrid grid)
         for (int offset = 0; offset < size; offset += span) {
             int b = first + ((start - range.x + offset) >> shift);
             if constexpr (training)
-                storePrefix(w, b, threadIdx.x, p);
+                storePrefix<N>(w, b, threadIdx.x, p);
             Prefix diagonal{};
 #pragma unroll 4
             for (int l = 0; l < min(span, size - offset); ++l) {
@@ -88,12 +112,13 @@ template <bool training> __device__ inline void walk(Workspace w, TileGrid grid)
                 if (!s.alpha)
                     continue;
                 float weight = p.t * s.alpha;
-                if (!training || w.auxiliary) {
+                if (!training || w.auxiliary || N) {
                     if (A < .5f && A + weight >= .5f)
                         med = s.z;
                     float3 nn = {f.cx.z, f.cy.z, f.c0.z};
                     n = add(n, mul(nn, -copysignf(weight * rsqrtf(inner(nn, nn)), f.c0.w)));
                 }
+                p.normal=n;
                 A += weight;
                 p.rgb = add(p.rgb, mul(xyz3(f.rgba), weight));
                 p.z += weight * s.z;
@@ -101,7 +126,42 @@ template <bool training> __device__ inline void walk(Workspace w, TileGrid grid)
             }
             if constexpr (training)
                 if (threadIdx.x < 32)
-                    storePrefix(w, b, BLOCK_SIZE + threadIdx.x, diagonal);
+                    storePrefix<N>(w, b, BLOCK_SIZE + threadIdx.x, diagonal);
+        }
+    }
+    if constexpr(training) {
+        if(w.gate) {
+            // 1 is the mandatory dense refresh. Only count tiles with at least one pair.
+            if(w.gate==1 || range.x==range.y){
+                if(!threadIdx.x){
+                    w.tile_active[tile]=1;
+                    if(range.x!=range.y) atomicAdd(w.tile_stats+1,1ull);
+                }
+            } else {
+                int b=tile>=w.nt, j=id-b*w.np;
+                float e=0, z=0, nv=0, nz=0;
+                if(valid) {
+                    const auto gt=w.views[b].color+j;
+                    e=fabsf(p.rgb.x-gt[0]*(1.f/255))+fabsf(p.rgb.y-gt[w.np]*(1.f/255))+fabsf(p.rgb.z-gt[2*w.np]*(1.f/255));
+                    nv=1;
+                    float obs=w.views[b].z[j];
+                    if(obs>.1f && obs<8.f && A>=.5f){z=fabsf(p.z/A-obs);nz=1;}
+                }
+                __shared__ float4 sums[2];
+                for(int i=16;i;i>>=1) {
+                    e+=__shfl_down_sync(~0u,e,i); z+=__shfl_down_sync(~0u,z,i);
+                    nv+=__shfl_down_sync(~0u,nv,i); nz+=__shfl_down_sync(~0u,nz,i);
+                }
+                if(!(threadIdx.x&31)) sums[threadIdx.x>>5]={e,z,nv,nz};
+                __syncthreads();
+                if(!threadIdx.x){
+                    float4 a=sums[0],b=sums[1];
+                    bool on=a.x+b.x>=3*w.threshold*(a.z+b.z) || 3*(a.y+b.y)>w.threshold*(a.w+b.w);
+                    w.tile_active[tile]=on;
+                    atomicAdd(w.tile_stats+1,1ull);
+                    if(!on)atomicAdd(w.tile_stats,1ull);
+                }
+            }
         }
     }
     if (!valid)

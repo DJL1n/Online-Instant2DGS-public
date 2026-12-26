@@ -8,16 +8,29 @@ import torch
 C0 = 1 / math.sqrt(4 * math.pi)
 
 
-def chart(params):
+def chart(params, polynomial=False):
     p, s, q, op, dc = params
     if any(t.dtype != torch.float64 for t in params):
         raise TypeError("reference requires FP64")
-    w, x, y, z = (q / torch.linalg.vector_norm(q, dim=1, keepdim=True)).unbind(1)
-    u = torch.stack([1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)], 1)
-    v = torch.stack([2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)], 1)
+    w, x, y, z = (
+        q if polynomial else q / torch.linalg.vector_norm(q, dim=1, keepdim=True)
+    ).unbind(1)
+    u = torch.stack(
+        [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)], 1
+    )
+    v = torch.stack(
+        [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)], 1
+    )
     n = torch.linalg.cross(u, v)
     n = torch.where((p * n).sum(1, keepdim=True) > 0, -n, n)
-    return p, u * s[:, 0:1].exp(), v * s[:, 1:2].exp(), n, op.sigmoid().flatten(), 0.5 + C0 * dc
+    return (
+        p,
+        u * s[:, 0:1].exp(),
+        v * s[:, 1:2].exp(),
+        n,
+        op.sigmoid().flatten(),
+        0.5 + C0 * dc,
+    )
 
 
 def bbox(camera, params):
@@ -43,9 +56,9 @@ def bbox(camera, params):
     return torch.stack([x0, y0, x1, y1], 1)
 
 
-def render(camera, params, details=False):
+def render(camera, params, details=False, polynomial=False):
     W, H, fx, fy, cx, cy = camera
-    p, u, v, n, op, color = chart(params)
+    p, u, v, n, op, color = chart(params, polynomial)
     yy, xx = torch.meshgrid(
         torch.arange(H, dtype=p.dtype, device=p.device),
         torch.arange(W, dtype=p.dtype, device=p.device),
@@ -86,7 +99,9 @@ def render(camera, params, details=False):
     crossed = cdf >= 0.5
     idx = crossed.long().argmax(0, keepdim=True)
     med = torch.where(crossed.any(0), z[ids].gather(0, idx)[0], 0.0)
-    out = torch.cat([blend(color), A[..., None], D[..., None], med[..., None], blend(n)], -1)
+    out = torch.cat(
+        [blend(color), A[..., None], D[..., None], med[..., None], blend(n)], -1
+    )
     if details:
         return out, valid, screen < disk
     return out
@@ -98,7 +113,9 @@ def objective(camera, params, rgb, obs, weights):
     mask = (obs > 0.1) & (obs < 8) & (out[..., 3] >= 0.5)
     err = (out[..., 4][mask] - obs[mask]).abs()
     depth_term = (
-        err if not delta else torch.where(err <= delta, err.square() / 2, delta * (err - delta / 2))
+        err
+        if not delta
+        else torch.where(err <= delta, err.square() / 2, delta * (err - delta / 2))
     )
     long_axis = params[1].amax(1).exp()
     penalty = torch.relu(long_axis - limit)[valid.any((1, 2))].sum()

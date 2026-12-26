@@ -1,0 +1,176 @@
+--- a/instantgs/rasterizer/phase.h
++++ b/instantgs/rasterizer/phase.h
+@@ -69,6 +69,9 @@
+     float *dpose;
+     int tracking, radial, external_map;
+     float lambda_n, threshold;
++    const float *query_pose, *confidence;
++    unsigned *visible;
++    float *errors;
+     int gate;
+     unsigned char *tile_active;
+     unsigned long long *tile_stats;
+--- a/instantgs/rasterizer/binning.cu
++++ b/instantgs/rasterizer/binning.cu
+@@ -101,7 +101,16 @@
+     Frame f{};
+     Plane t{};
+     if (i < (w.external_map ? w.count : *w.active)) {
+-        f = makeFrame(w.x, i, w.k, w.views[b].pose, w.square);
++        Pose pose=w.views[b].pose;
++        if (w.query_pose) {
++            const float *a=w.query_pose;
++            #pragma unroll
++            for(int j=0;j<3;j++){
++                pose.r[j*3]=a[j]; pose.r[j*3+1]=a[4+j]; pose.r[j*3+2]=a[8+j];
++                pose.t[j]=-(a[j]*a[3]+a[4+j]*a[7]+a[8+j]*a[11]);
++            }
++        }
++        f = makeFrame(w.x, i, w.k, pose, w.square);
+         if (f.rect.z) {
+             w.frame[k] = t = factor(f);
+             w.grad[k] = {};
+--- a/instantgs/rasterizer/walk.cuh
++++ b/instantgs/rasterizer/walk.cuh
+@@ -76,7 +76,7 @@
+     bool valid = pixel(w, grid, tile, r, id);
+     Prefix p = {1.f, {0, 0, 0}, 0};
+     float3 n = {0, 0, 0};
+-    float med = 0, A = 0;
++    float med = 0, A = 0, confidence=0;
+     int base = (int(tile >= w.nt)) * w.count;
+     __shared__ Plane cache[64];
+     for (int start = range.x; start < range.y; start += 64) {
+@@ -112,6 +112,12 @@
+                 if (!s.alpha)
+                     continue;
+                 float weight = p.t * s.alpha;
++                if constexpr(!training) {
++                    if (w.confidence)
++                        confidence += weight * w.confidence[surfel(w,start+a)];
++                    if (w.visible && weight>1.f/255 && f.c0.w<0.f && w.views[0].z[id]>0)
++                        atomicExch(w.visible+surfel(w,start+a),1u);
++                }
+                 if (!training || w.auxiliary || N) {
+                     if (A < .5f && A + weight >= .5f)
+                         med = s.z;
+@@ -156,6 +162,10 @@
+                 __syncthreads();
+                 if(!threadIdx.x){
+                     float4 a=sums[0],b=sums[1];
++                    if(w.errors) {
++                        float err=(a.x+b.x)/3+(a.y+b.y);
++                        atomicAdd(w.errors+int(tile>=w.nt),err);
++                    }
+                     bool on=a.x+b.x>=3*w.threshold*(a.z+b.z) || 3*(a.y+b.y)>w.threshold*(a.w+b.w);
+                     w.tile_active[tile]=on;
+                     atomicAdd(w.tile_stats+1,1ull);
+@@ -182,6 +192,7 @@
+     o[6] = n.x;
+     o[7] = n.y;
+     o[8] = n.z;
++    if constexpr(!training) if(w.confidence) w.image[w.np*outputs+id]=confidence;
+ }
+ inline int tiles(Camera k) { return horizontalTiles(k.width) * verticalTiles(k.height); }
+ } // namespace disc
+--- a/instantgs/training/storage/storage_kernels.cu
++++ b/instantgs/training/storage/storage_kernels.cu
+@@ -4,12 +4,17 @@
+ namespace disc {
+ struct Eligible {
+     int nx, width;
+-    const float *depth, *prior;
++    const float *depth, *prior; const unsigned char *color; int np;
+     __device__ int pixelID(int j) const { return (1 + 3 * (j / nx)) * width + 1 + 3 * (j % nx); }
+     __device__ bool operator()(int j) const {
+         int id = pixelID(j);
+         float d = depth[id];
+-        return d > sensorMin && d < 8 && (!prior || prior[id * outputs + 3] < .65f);
++        if(!(d>sensorMin && d<8)) return false;
++        if(!prior) return true;
++        const float *v=prior+id*outputs;
++        float err=0;
++        for(int k=0;k<3;k++){float e=color[k*np+id]/255.f-v[k];err+=e*e;}
++        return v[3]<.65f || v[4]>1.05f*d || err>.75f;
+     }
+ };
+ cudaError_t compactSeeds(void *temp, size_t &bytes, int n, int *ids, int *count, Eligible ok,
+@@ -36,14 +41,16 @@
+         dy = (d[k.width] - d[-k.width]) * .5f;
+     }
+     float3 a = invrot(view.pose, {-dx,-dy*(k.fy/k.fx),z/k.fx+x*dx+y*dy*(k.fy/k.fx)});
+-    a = mul(a, copysignf(rsqrtf(inner(a, a)), a.z));
++    // Orient local +Z toward the camera for the host visibility score.
++    a = mul(a, -rsqrtf(inner(a, a)));
+     float l = rsqrtf(2 + 2 * a.z);
+     auto u = w.x;
+     born[i] = serial;
+     reinterpret_cast<float3 *>(u.p)[i] = p;
+     reinterpret_cast<float4 *>(u.q)[i] = {(1 + a.z) * l, -a.y * l, a.x * l, 0};
+-    u.s[2 * i + 1] = logf(2.55f * z / k.fy);
+-    u.s[2 * i] = logf(2.55f * z / k.fx);
++    if(a.z < -.999999f) reinterpret_cast<float4 *>(u.q)[i]={0,1,0,0};
++    u.s[2 * i + 1] = logf(2.05f * z / k.fy);
++    u.s[2 * i] = logf(2.05f * z / k.fx);
+     u.o[i] = 1.4f;
+     for (int c = 0; c < 3; c++)
+         u.c[3 * i + c] = (view.color[c * w.np + id] / 255.f - .5f) / SH_C0;
+--- a/instantgs/online.cu
++++ b/instantgs/online.cu
+@@ -99,6 +99,46 @@
+             list.add(queryCUDA, nt, BLOCK_SIZE, 0, w, grid);
+         check(graph.launch(list, stream));
+     }
++    // ActiveGS-only operations. No host readback or allocation during training.
++    void active(int op,int *d,float *cfg,View *views,void **args){
++        Workspace w=base;
++        w.count=d[0]; w.views[0]=views[0]; w.batch=1;
++        if(op==13){
++            w.query_pose=(float*)args[0]; w.confidence=(float*)args[1];
++            w.k={d[1],d[2],cfg[0],cfg[1],cfg[2],cfg[3]};
++            w.np=w.k.width*w.k.height; w.nt=tiles(w.k);
++            launch(w,0);
++        } else if(op==12){
++            w.visible=(unsigned*)args[0];
++            check(cudaMemsetAsync(w.visible,0,sizeof(unsigned)*w.count,stream));
++            launch(w,0);
++        } else if(op==10){
++            if(d[1]) launch(w,0);
++            Eligible ok{nx,w.k.width,views[0].z,d[1]?w.image:nullptr,views[0].color,w.np};
++            check(compactSeeds(temp,bytes,ns,ids,n,ok,stream));
++            liftSeeds<<<(ns+255)/256,256,0,stream>>>(w,ok,ids,n,born,d[1]);
++            commitSeeds<<<1,1,0,stream>>>(w,n);
++            check(cudaPeekAtLastError());
++        } else {
++            int nv=d[1],iterations=d[2];
++            w.rate=cfg[4]; w.geom=cfg[5]; w.huber=cfg[2]; w.limit=.015f; w.scale=cfg[3];
++            for(int round=0;round<iterations;round++){
++                w.gate=w.threshold>0 ? (round%4==0?1:2):0;
++                for(int j=0;j<nv;j+=2){
++                    const int offset=round*nv+j;
++                    w.views[0]=views[offset];
++                    w.batch=(j+1<nv)?2:1;
++                    if(w.batch==2) w.views[1]=views[offset+1];
++                    w.errors=round==iterations-1 ? (float*)args[0]+j : nullptr;
++                    w.lambda_n=base.lambda_n/(w.batch*w.np);
++                    w.photo=cfg[0]/(w.batch*pixelGradientScale(w.np));
++                    w.dep=cfg[1]/(w.batch*w.np);
++                    w.step=++step;
++                    launch(w,1);
++                }
++            }
++        }
++    }
+     void run(View *views, int nv, int bound, int serial, int it, int mode, float *cfg, void **params, int flags) {
+         Workspace w = base;
+         w.count = bound;
+@@ -182,7 +222,8 @@
+         } else {
+             if (stream != e.stream)
+                 throw std::runtime_error("engine stream changed");
+-            if (op == 3) {
++            if (op>=10 && op<=13) e.active(op,d,f,v,p);
++            else if (op == 3) {
+                 correctCUDA<<<(d[1] + 255) / 256, 256, 0, stream>>>(w, e.born, d[2], v->pose,
+                                                                     {f[0], f[1], f[2], f[3]});
+                 check(cudaPeekAtLastError());

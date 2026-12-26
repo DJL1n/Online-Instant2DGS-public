@@ -21,7 +21,7 @@ struct Camera {
 struct Prefix {
     float t;
     float3 rgb;
-    float z;
+    float z; float3 normal;
 };
 struct Plane {
     float4 c0, cx, cy, rgba;
@@ -38,7 +38,7 @@ struct Pose {
 struct View {
     Pose pose;
     const unsigned char *color;
-    const float *z;
+    const float *z; const unsigned short *normal;
 };
 struct Workspace {
     Params x, dx;
@@ -51,19 +51,26 @@ struct Workspace {
     int2 *range;
     unsigned *bucket_end;
     int *owner;
-    Prefix *prefix;
+    float *prefix;
+    float3 *normal_grad;
     float *image;
     unsigned short *pixels, *dl;
     float photo, dep, huber, scale, limit, rate;
     HitGrad *grad;
     unsigned *live;
     unsigned short *moment;
-    signed char *exponent;
+    unsigned *updates;
     int capacity, batch, nt, np;
     View views[2];
     unsigned *active, *nb;
     unsigned long long *stats;
     float geom;
     int auxiliary, square;
+    float *dpose;
+    int tracking, radial, external_map;
+    float lambda_n, threshold;
+    int gate;
+    unsigned char *tile_active;
+    unsigned long long *tile_stats;
 };
 } // namespace disc

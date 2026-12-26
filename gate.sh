@@ -10,9 +10,9 @@ if (( $# > 1 )) || [[ $# == 1 && $1 != --memcheck ]]; then
 fi
 
 make -j3
-# regression.full() also runs the resource, cutoff, lifecycle, rotation,
+# tests.gate also runs the resource, cutoff, lifecycle, rotation,
 # large-box and bounds tests on synthetic inputs.
 if [[ ${1:-} == --memcheck ]]; then
-    exec compute-sanitizer --tool memcheck --error-exitcode 81 python -m tests.regression
+    exec compute-sanitizer --tool memcheck --error-exitcode 81 python -m tests.gate
 fi
-exec python -m tests.regression
+exec python -m tests.gate

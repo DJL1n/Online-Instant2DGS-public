@@ -5,7 +5,7 @@ authors:
   - family-names: Dai
     given-names: Junlin
     affiliation: University of Chinese Academy of Sciences (UCAS)
-version: "v2"
+version: "v3"
 license: Apache-2.0
 repository-code: https://github.com/DJL1n/Online-Instant2DGS-public
 url: https://github.com/DJL1n/Online-Instant2DGS-public

@@ -35,14 +35,15 @@ __global__ void liftSeeds(const __grid_constant__ Workspace w, Eligible ok, cons
         dx = (d[1] - d[-1]) * .5f;
         dy = (d[k.width] - d[-k.width]) * .5f;
     }
-    float3 a = invrot(view.pose, {-dx, -dy, z / k.fx + x * dx + y * dy});
+    float3 a = invrot(view.pose, {-dx,-dy*(k.fy/k.fx),z/k.fx+x*dx+y*dy*(k.fy/k.fx)});
     a = mul(a, copysignf(rsqrtf(inner(a, a)), a.z));
     float l = rsqrtf(2 + 2 * a.z);
     auto u = w.x;
     born[i] = serial;
     reinterpret_cast<float3 *>(u.p)[i] = p;
     reinterpret_cast<float4 *>(u.q)[i] = {(1 + a.z) * l, -a.y * l, a.x * l, 0};
-    u.s[2 * i] = u.s[2 * i + 1] = logf(2.55f * z / k.fx);
+    u.s[2 * i + 1] = logf(2.55f * z / k.fy);
+    u.s[2 * i] = logf(2.55f * z / k.fx);
     u.o[i] = 1.4f;
     for (int c = 0; c < 3; c++)
         u.c[3 * i + c] = (view.color[c * w.np + id] / 255.f - .5f) / SH_C0;

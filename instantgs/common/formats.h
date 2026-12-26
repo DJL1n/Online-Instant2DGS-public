@@ -5,62 +5,8 @@
 #include <type_traits>
 #include "common/batch.h"
 
-namespace STORAGE
-{
-using Parameter = float;
-using ShRestValue = std::int8_t;
-
-using AdamElementWord = std::int16_t;
-using AdamRgbWord = std::int32_t;
-using AdamExponent = std::int8_t;
-using AdamRgbBits = unsigned int;
-
-static_assert(sizeof(Parameter) == 4 && sizeof(ShRestValue) == 1);
-static_assert(sizeof(AdamElementWord) == 2);
-static_assert(sizeof(AdamRgbWord) == 4 && sizeof(AdamRgbBits) == 4);
-static_assert(sizeof(AdamExponent) == 1);
-}
-
-constexpr int kExponentBlockGaussians = 32;
-constexpr int kGroupExponentBytes = 8;
-constexpr int kShMaxDegree = 3;
 constexpr int kShChannels = 3;
 constexpr int shRestCoefficients(int degree) { return (degree + 1) * (degree + 1) - 1; }
-constexpr int kShRestCoefficients = shRestCoefficients(kShMaxDegree);
-constexpr int kShRestValues = kShRestCoefficients * kShChannels;
-// SH values, SH moments and their exponents are tensors of [Gaussians, rows] stored in records: the rows of one
-// 32-Gaussian block follow each other, 32 elements per row (recordRow in quantization.cuh).
-// Exponent rows pack one word per coefficient. Parameter words use three exponent bytes. Moment words use all four.
-constexpr int kShExponentWordBytes = sizeof(std::uint32_t);
-constexpr int kShExponentWordsPerRow = kExponentBlockGaussians / kShExponentWordBytes;
-constexpr int shExponentRows(int words) { return (words + kShExponentWordsPerRow - 1) / kShExponentWordsPerRow; }
-constexpr int kShRestExponentRows = shExponentRows(kShRestCoefficients);
-constexpr int kShRestRows = kShRestValues + kShRestExponentRows;
-constexpr int kFloatMantissaMask = 0x7fffff;
-constexpr int kShRestExponentMantissaCutoff = 0x7e0000;
-constexpr int kFloatExponentShift = 23;
-constexpr int kFloatExponentBias = 127;
-constexpr int kShRestSmallMantissaShift = 6;
-constexpr int kShRestLargeMantissaShift = 5;
-
-namespace ADAM
-{
-namespace e4m3
-{
-constexpr unsigned kExponentMantissaCutoff = 0x600000u;
-constexpr float kMaxFinite = 448.0f;
-constexpr float kMinSubnormal = 0.001953125f;
-constexpr int kMinBlockExponent = -126;
-}
-
-// Appearance Adam keeps one word per SH coefficient (0 is DC) and packs the block exponents into two rows.
-namespace sh_rest
-{
-constexpr int kStateRows = kShRestCoefficients + 1;
-constexpr int kExponentRows = shExponentRows(kStateRows);
-}
-}
-
 constexpr float kHalfMaxFinite = 65504.0f;
 constexpr float kHalfColorScale = 128.0f;
 constexpr float kHalfColorInvScale = 1.0f / kHalfColorScale;
