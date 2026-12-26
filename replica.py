@@ -4,6 +4,8 @@ import argparse
 import gc
 import hashlib
 import json
+import random
+import sys
 import time
 from pathlib import Path
 
@@ -31,7 +33,16 @@ def similarity(pred, gt):
     return (c * s).mean()
 
 
-def run(root, scene, output):
+def run(root, scene, output, backend="ours"):
+    native = backend != "ours"
+    if native:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "integrations/2dgs-slam"))
+        from prbonn_adapter import PRBonn, prepare
+
+        scratch = prepare()
+        random.seed(42)
+        np.random.seed(42)
+        output = output / backend
     out = output / scene
     out.mkdir(parents=True, exist_ok=True)
     cam = json.loads((root / "cam_params.json").read_text())["camera"]
@@ -59,13 +70,21 @@ def run(root, scene, output):
 
     def start():
         torch.manual_seed(42)
+        if native:
+            return PRBonn(scene, backend.split("-")[1], scratch.name)
         return Mapper(capacity=1500000, pairs=6500000)
 
     def push(model, i, frame):
+        if native:
+            return model.push(i, frame)
         model.steps = 15 if i else 300
         model.push(frame)
         model.ready.synchronize()
         return model.check()
+
+    @torch.no_grad()
+    def render(i, frame):
+        return model.render(i, frame) if native else model.render(frame)
 
     warm = start()
     for i in train[:4]:
@@ -74,6 +93,8 @@ def run(root, scene, output):
     gc.collect()
     torch.cuda.synchronize()
     torch.cuda.empty_cache()
+    if native:
+        torch.cuda.reset_peak_memory_stats()
     model = start()
     records = []
     for i in train:
@@ -84,22 +105,27 @@ def run(root, scene, output):
         torch.cuda.synchronize()
         elapsed = (time.perf_counter_ns() - t) * 1e-6
         free, total = torch.cuda.mem_get_info()
+        if native:
+            camera = model.backend.key_cameras[i]
+            if not torch.equal(camera.gt_pose, camera.T):
+                raise RuntimeError(f"Pose changed at mapping frame {i}")
         records.append(
             dict(
                 index=i,
                 ms=elapsed,
                 disks=n,
-                graphs=model.graph_stats,
+                graphs=None if native else model.graph_stats,
                 driver_mib=(total - free) / 2**20,
             )
         )
-    assert int(model.report[3]) == 3285
-    assert len({r["graphs"][1] for r in records[1:]}) == 1
+    if not native:
+        assert int(model.report[3]) == 3285
+        assert len({r["graphs"][1] for r in records[1:]}) == 1
 
     metrics = []
     for i in test:
         frame = load(i, True)
-        y = model.render(frame)
+        y = render(i, frame)
         assert torch.isfinite(y).all()
         gt = frame.rgb.cuda().float() / 255
         z = frame.depth.cuda()
@@ -124,19 +150,21 @@ def run(root, scene, output):
         total_s=total_ms / 1000,
         ms=total_ms / 200,
         peak_mib=max(r["driver_mib"] for r in records),
-        new_graphs=records[-1]["graphs"][1] - records[1]["graphs"][1],
+        new_graphs=None if native else records[-1]["graphs"][1] - records[1]["graphs"][1],
     )
     # Integrate every finite expected-depth image, without a per-pixel opacity gate.
     tmp = out / "expected.tmp"
     with tmp.open("wb") as fp:
         for i in train:
-            z = model.render(load(i))[3].contiguous()
+            z = render(i, load(i))[3].contiguous()
             assert torch.isfinite(z).all()
             z.cpu().numpy().tofile(fp)
-    assert int(model.stats[0]) == 0
+    if not native:
+        assert int(model.stats[0]) == 0
     tmp.replace(out / "expected.bin")
     payload = dict(
         scene=scene,
+        backend=backend,
         seed=42,
         train=train,
         test=test,
@@ -156,9 +184,11 @@ if __name__ == "__main__":
         "scene", choices=["room0", "room1", "room2"] + [f"office{i}" for i in range(5)]
     )
     args.add_argument("--out", type=Path, default=Path("outputs"))
+    args.add_argument("--backend", choices=["ours", "pr-black", "pr-white"], default="ours")
     opt = args.parse_args()
     cv2.setNumThreads(1)
     torch.set_num_threads(2)
     torch.backends.cudnn.allow_tf32 = False
-    with torch.no_grad():
-        run(opt.root, opt.scene, opt.out)
+    # Native update_map differentiates through its own rasterizer.
+    with torch.set_grad_enabled(opt.backend != "ours"):
+        run(opt.root, opt.scene, opt.out, opt.backend)

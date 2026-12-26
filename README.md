@@ -20,6 +20,15 @@ Mean over eight Replica scenes on one RTX 3090 with fixed ground-truth poses. Ti
 
 ![Online-Instant2DGS mapping pipeline](assets/fig2_architecture.png)
 
+## Integrations
+
+| Project | Mapping support |
+|:--|:--|
+| [2DGS-SLAM](integrations/2dgs-slam/) | Replica comparison and RGB-D keyframe conversion |
+| [ActiveGS](integrations/activegs/) | Planned |
+| [4DTAM](integrations/4dtam/) | Planned |
+| [GauS-SLAM](integrations/gaus-slam/) | Planned |
+
 ## Build and test
 
 Use Linux, an NVIDIA GPU, CUDA-enabled PyTorch, the CUDA toolkit with `nvcc` and CUB, a C++17 host compiler and GNU Make. The [Makefile](Makefile) targets `sm_86` (RTX 3090). The regression environment uses Python 3.10, PyTorch 2.6.0 and CUDA 12.4. Install a compatible PyTorch build first and confirm that `torch.cuda.is_available()` is true.
@@ -76,7 +85,7 @@ Each run writes files under `outputs/<scene>/`. Rerunning a scene replaces its o
 - `expected.bin` contains the 200 expected-depth maps in mapping order as float32 values. Keep it until mesh evaluation finishes.
 - `visible.json` reports frustum-culled mesh metrics, including the ICP-aligned scores.
 
-These commands reproduce the `Ours` rows. The `PR-Blk` and `PR-Wht` rows report the black and native white backgrounds of 2DGS-SLAM.
+The default backend reproduces the `Ours` rows. To run the [optional 2DGS-SLAM comparison](integrations/2dgs-slam/), install its extensions and pass `--backend pr-black` or `--backend pr-white` to `replica.py`.
 
 The benchmark uses 200 mapping frames and 200 interleaved test views, 300 initialization steps and 15 steps per subsequent update. Timing includes initialization. Memory is the largest end-of-frame driver sample. Depth L1 uses all pixels with ground-truth depth strictly between 0.1 and 8 m. TSDF fusion uses expected depth without an opacity cutoff. Mesh F1 uses a 5 cm threshold after frustum culling and 10 cm ICP alignment.
 
@@ -91,6 +100,14 @@ We implemented the planar disk operators from the 2D Gaussian Splatting formulat
 
 Persistent CUDA Graphs replay updates on fixed-address buffers. Mode A fuses depth and soft scale gradients into quantized Adam without extra persistent per-disk state. Mode B exports five gradient groups for verification.
 
-## Citation
+## Citation and acknowledgments
 
-See [CITATION.cff](CITATION.cff) for the preprint citation.
+If you use Online-Instant2DGS in your research, please cite our [preprint](paper/Online-Instant2DGS-v2.pdf) using [CITATION.cff](CITATION.cff). For the archived v2.0 software, use [the Zenodo DOI](https://doi.org/10.5281/zenodo.25650278).
+
+Please also cite the following papers when your work builds on them.
+
+- [InstantGS](https://github.com/jonggul2/InstantGS) for the CUDA training infrastructure.
+- [2D Gaussian Splatting](https://github.com/hbb1/2d-gaussian-splatting#citation) for the planar surface representation.
+- [2DGS-SLAM](https://github.com/PRBonn/2DGS-SLAM) if you use its mapper or report comparisons with it.
+
+See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and attribution.

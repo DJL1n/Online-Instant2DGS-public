@@ -15,8 +15,7 @@ lib.execute.argtypes = [ptr, C.c_int, ptr, ptr, ptr, ptr, ptr, ptr]
 lib.bestHistory.argtypes = [ptr, C.c_int, C.c_int, C.c_int, C.c_float]
 lib.destroy.argtypes = [ptr]
 lib.destroy.restype = None
-M3_BASE = dict(lambda_depth=1.0, lambda_scale=1.0)
-CAUSAL = ONLINE_DEFAULTS = dict(**M3_BASE)
+CAUSAL = ONLINE_DEFAULTS = dict(lambda_depth=1.0, lambda_scale=1.0)
 
 
 @dataclass(eq=False)
