@@ -3,6 +3,7 @@
 <p align="center">
   <b>Junlin Dai</b><br>
   University of Chinese Academy of Sciences (UCAS)<br><br>
+  <a href="https://doi.org/10.5281/zenodo.25645829"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25645829.svg" alt="Zenodo DOI for v1.0-preprint"></a>
   <a href="paper/Online-Instant2DGS-v1.pdf"><img src="https://img.shields.io/badge/Preprint-PDF%20(v1)-b31b1b.svg" alt="Preprint PDF"></a>
   <a href="#benchmark-results"><img src="https://img.shields.io/badge/Benchmark-Replica%208--Scene-2e7d32.svg" alt="Benchmark"></a>
   <a href="#acknowledgments-and-lineage"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="License"></a>
