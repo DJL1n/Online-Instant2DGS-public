@@ -8,7 +8,7 @@
 
 ## v3 preview · 15.46× faster map updates in ActiveGS
 
-On Replica **office0**, ActiveGS mapped **375 views instead of 176** under the same 300-second mission budget. Online-Instant2DGS v3 also reduced candidate-view rendering time from 2.214 to 0.522 ms (4.24×).
+On Replica **office0**, ActiveGS with v3 mapped **2.13× as many views** (375 vs. 176) and travelled **2.37× as far** (176.7 vs. 74.6 m) in the same 300-second mission budget. Online-Instant2DGS v3 also reduced candidate-view rendering time from 2.214 to 0.522 ms (4.24×).
 
 | ActiveGS mapper | ms/update ↓ | Views ↑ | PSNR (dB) ↑ | Depth MAE (mm) ↓ | Mesh F1 @ 2 cm (%) ↑ | Wall time (s) ↓ |
 |:--|--:|--:|--:|--:|--:|--:|
@@ -16,6 +16,10 @@ On Replica **office0**, ActiveGS mapped **375 views instead of 176** under the s
 | **Online-Instant2DGS v3** | 50.58 | 375 | 38.94 | 4.115 | 97.934 | 292.03 |
 
 One mission per mapper on one RTX 3090, with the same planner and seed. The agents followed different paths and collected different views, which also affects quality. Full mission wall time improved by **1.038×**. [Protocol and matched-input replay](integrations/activegs/) · Adapter code pending release.
+
+**Fixed trajectory.** Replaying the same 176 RGB-D frames cut mapping time from **138.50 s to 8.49 s (16.32×)**. PSNR stayed close and mesh F1 improved, while depth MAE and LPIPS worsened.
+
+![ActiveGS on office0. At the 300-second checkpoint, v3 travelled 176.7 m versus 74.6 m and reached 38.94 versus 36.58 dB.](assets/activegs_office0.svg)
 
 ## v2 · 11.41× faster mapping on Replica
 
