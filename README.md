@@ -1,5 +1,7 @@
 # Online-Instant2DGS
 
+[![DOI for v2.0](https://zenodo.org/badge/DOI/10.5281/zenodo.25650278.svg)](https://doi.org/10.5281/zenodo.25650278)
+
 **Fast Online Surface Reconstruction with 2D Gaussian Splatting**
 Junlin Dai · University of Chinese Academy of Sciences (UCAS)
 
