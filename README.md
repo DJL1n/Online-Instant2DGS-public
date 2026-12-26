@@ -3,24 +3,24 @@
 [![DOI for v2.0](https://zenodo.org/badge/DOI/10.5281/zenodo.25650278.svg)](https://doi.org/10.5281/zenodo.25650278)
 
 **Fast Online Surface Reconstruction with 2D Gaussian Splatting**
+
 Junlin Dai · University of Chinese Academy of Sciences (UCAS)
 
-[Preprint v2](paper/Online-Instant2DGS-v2.pdf) · [Replica results](benchmarks/replica_8scene.csv) · [Apache-2.0](LICENSE)
+[Preprint v2](paper/Online-Instant2DGS-v2.pdf) · [Per-scene results](benchmarks/replica_8scene.csv) · [Apache-2.0](LICENSE)
 
-Online-Instant2DGS updates an explicit surface map from posed RGB-D frames. On one RTX 3090 with fixed ground-truth poses across eight Replica scenes it averages **36.09 ms/frame**, **93.842% mesh F1** and **1,450 MiB** of sampled GPU memory. Synchronous mapping is **11.41×** faster than black-background 2DGS-SLAM and **11.48×** faster than its native white-background configuration.
+## 11.41× faster mapping on Replica
+
+Online-Instant2DGS reconstructs surfaces from posed RGB-D frames in **36.09 ms/frame**, compared with **411.91 ms/frame** for 2DGS-SLAM under the same black background. That is **8.8% of the mapping time** with comparable mesh F1.
+
+| Method | ms/frame ↓ | PSNR (dB) ↑ | Depth L1 (mm) ↓ | Mesh F1 (%) ↑ | Memory (MiB) ↓ |
+|:--|--:|--:|--:|--:|--:|
+| **Online-Instant2DGS (ours)** | **36.09** | **35.72** | **3.281** | **93.842** | **1,450** |
+| 2DGS-SLAM (black) | 411.91 | 29.05 | 7.936 | 93.602 | 5,223 |
+| 2DGS-SLAM (native white) | 414.16 | 27.85 | 8.127 | 93.540 | 5,163 |
+
+Mean over eight Replica scenes on one RTX 3090 with fixed ground-truth poses. Timing covers mapping only and excludes tracking and mesh extraction. See [Table 1](paper/Online-Instant2DGS-v2.pdf) and the [per-scene CSV](benchmarks/replica_8scene.csv).
 
 ![Online-Instant2DGS mapping pipeline](assets/fig2_architecture.png)
-
-## Implementation
-
-We implemented the planar disk operators from the 2D Gaussian Splatting formulation on [InstantGS at e2a14b9](https://github.com/jonggul2/InstantGS/tree/e2a14b9df502f1dc5222d28f2b1e26707de389a2). The engine inherits graph caching, kernel argument updates, sorting infrastructure and quantized optimization from InstantGS. See [NOTICE](NOTICE) for attribution.
-
-- **Adjugate ray–plane factorization** caches cross products per disk and view, then accumulates pixel gradients before one vector–Jacobian product per visible disk.
-- **Circular backward traversal** reuses 32 diagonal prefixes per bucket. The profiled kernel uses 128 registers per thread with no reported spills.
-- **Conic tile filtering** tests small boxes exactly and distributes conservative filtering across a warp above 128 tiles.
-- **Five-pass radix sorting** uses bounded depth keys that saturate at 16 m. The benchmark evaluates ground-truth depth below 8 m.
-
-Persistent CUDA Graphs replay updates on fixed-address buffers. Mode A fuses depth and soft scale gradients into quantized Adam without extra persistent per-disk state. Mode B exports five gradient groups for verification.
 
 ## Build and test
 
@@ -78,9 +78,20 @@ Each run writes files under `outputs/<scene>/`. Rerunning a scene replaces its o
 - `expected.bin` contains the 200 expected-depth maps in mapping order as float32 values. Keep it until mesh evaluation finishes.
 - `visible.json` reports frustum-culled mesh metrics, including the ICP-aligned scores.
 
-Compare the results with **Table 1** of the [v2 preprint](paper/Online-Instant2DGS-v2.pdf) and the [per-scene CSV](benchmarks/replica_8scene.csv). The commands reproduce the `Ours` rows. The `PR-Blk` and `PR-Wht` rows report the black and native white backgrounds of 2DGS-SLAM.
+These commands reproduce the `Ours` rows. The `PR-Blk` and `PR-Wht` rows report the black and native white backgrounds of 2DGS-SLAM.
 
-The benchmark uses 200 mapping frames and 200 interleaved test views, 300 initialization steps and 15 steps per subsequent update. Synchronous timing includes initialization and excludes tracking and mesh extraction. Memory is the largest end-of-frame driver sample. Depth L1 uses all pixels with ground-truth depth strictly between 0.1 and 8 m. TSDF fusion uses expected depth without an opacity cutoff. Mesh F1 uses a 5 cm threshold after frustum culling and 10 cm ICP alignment.
+The benchmark uses 200 mapping frames and 200 interleaved test views, 300 initialization steps and 15 steps per subsequent update. Timing includes initialization. Memory is the largest end-of-frame driver sample. Depth L1 uses all pixels with ground-truth depth strictly between 0.1 and 8 m. TSDF fusion uses expected depth without an opacity cutoff. Mesh F1 uses a 5 cm threshold after frustum culling and 10 cm ICP alignment.
+
+## Implementation
+
+We implemented the planar disk operators from the 2D Gaussian Splatting formulation on [InstantGS at e2a14b9](https://github.com/jonggul2/InstantGS/tree/e2a14b9df502f1dc5222d28f2b1e26707de389a2). The engine inherits graph caching, kernel argument updates, sorting infrastructure and quantized optimization from InstantGS. See [NOTICE](NOTICE) for attribution.
+
+- **Adjugate ray–plane factorization** caches cross products per disk and view, then accumulates pixel gradients before one vector–Jacobian product per visible disk.
+- **Circular backward traversal** reuses 32 diagonal prefixes per bucket. The profiled kernel uses 128 registers per thread with no reported spills.
+- **Conic tile filtering** tests small boxes exactly and distributes conservative filtering across a warp above 128 tiles.
+- **Five-pass radix sorting** uses bounded depth keys that saturate at 16 m. The benchmark evaluates ground-truth depth below 8 m.
+
+Persistent CUDA Graphs replay updates on fixed-address buffers. Mode A fuses depth and soft scale gradients into quantized Adam without extra persistent per-disk state. Mode B exports five gradient groups for verification.
 
 ## Citation
 
