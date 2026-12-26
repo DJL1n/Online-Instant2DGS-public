@@ -4,7 +4,7 @@
 
 **Fast Online Surface Reconstruction with 2D Gaussian Splatting**
 
-[Preprint v2](paper/Online-Instant2DGS-v2.pdf) · [Per-scene results](benchmarks/replica_8scene.csv) · [Apache-2.0](LICENSE)
+[Preprint v3](paper/Online-Instant2DGS-v3.pdf) · [Per-scene results](benchmarks/replica_8scene.csv) · [Apache-2.0](LICENSE)
 
 ## v3 · 16.31× faster mapping on Replica
 
@@ -16,7 +16,7 @@ Online-Instant2DGS reconstructs surfaces from posed RGB-D frames in **25.25 ms/f
 | 2DGS-SLAM (black) | 411.91 | 29.05 | 7.936 | 93.602 | 5,223 |
 | 2DGS-SLAM (native white) | 414.16 | 27.85 | 8.127 | 93.540 | 5,163 |
 
-Mean over eight Replica scenes on one RTX 3090 with fixed ground-truth poses. Timing covers mapping only and excludes tracking and mesh extraction. The [v3 benchmark](benchmarks/replica_8scene.csv) uses the original same-GPU baseline measurements. The [paper](paper/Online-Instant2DGS-v2.pdf) and [archived code](https://doi.org/10.5281/zenodo.25650278) describe v2.
+Mean over eight Replica scenes on one RTX 3090 with fixed ground-truth poses. Timing covers mapping only and excludes tracking and mesh extraction. The [v3 benchmark](benchmarks/replica_8scene.csv) uses the original same-GPU baseline measurements. See [Table 1 of the v3 preprint](paper/Online-Instant2DGS-v3.pdf).
 
 ## 15.46× faster map updates in ActiveGS
 
@@ -124,7 +124,7 @@ For external optimizers, [the API examples](tests/api.py) cover pose gradients, 
 
 ## Citation and acknowledgments
 
-If you use Online-Instant2DGS in your research, please cite our [preprint](paper/Online-Instant2DGS-v2.pdf) using [CITATION.cff](CITATION.cff). For the archived v2.0 software, use [the Zenodo DOI](https://doi.org/10.5281/zenodo.25650278).
+If you use Online-Instant2DGS in your research, please cite our [preprint](paper/Online-Instant2DGS-v3.pdf) using [CITATION.cff](CITATION.cff). For the [v2 preprint](paper/Online-Instant2DGS-v2.pdf) and its software, use [the v2.0 Zenodo DOI](https://doi.org/10.5281/zenodo.25650278).
 
 Please also cite the following papers when your work builds on them.
 
