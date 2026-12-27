@@ -37,7 +37,39 @@ done
 
 Outputs default to `outputs/activegs`. Set `ACTIVEGS_OUT` to a fresh directory to repeat a run. Each mission stores poses and update timings in `runs/<mapper>/frames.jsonl`. Find scores in `experiments/<mapper>/replica/office0/confidence/0/final_result.json`. The two fixed replay entries are the original mapper and v3, in that order. Their time values are cumulative update seconds. Active mission times include simulated travel. The mission clock and generated test poses can vary between runs, so view counts and scores may differ.
 
-## Active exploration
+## Cross-dataset results
+
+### Eight paired scenes
+
+**Original ActiveGS → ActiveGS with Online-Instant2DGS v3.** Each pair used the same initial pose, confidence planner, 512 × 512 sensor and 1,000 test poses. We ran one mission per mapper per scene on a single RTX 3090 with seed 42. The 300-second mission budget includes mapping, planning and simulated flight. Update timing covers the mapper alone. The planner selected observations independently for each method.
+
+| Scene | ms/update ↓ | Speedup | Updates ↑ | PSNR (dB) ↑ | Depth MAE (mm) ↓ | F1 @ 2 cm (%) ↑ |
+|:--|--:|--:|--:|--:|--:|--:|
+| Replica `office0` | 782.14 → 50.58 | **15.46×** | 176 → 375 | 36.58 → 38.94 | 5.75 → 4.12 | 97.62 → 97.93 |
+| Replica `room0` | 824.75 → 56.72 | **14.54×** | 149 → 314 | 29.76 → 26.89 | 11.50 → 9.50 | 94.53 → 94.78 |
+| Replica `office3` | 844.68 → 74.15 | **11.39×** | 152 → 314 | 32.67 → 33.64 | 10.06 → 6.57 | 89.89 → 91.78 |
+| MP3D `GdvgFV5R1Z5` | 861.01 → 79.37 | **10.85×** | 138 → 296 | 22.59 → 24.65 | 79.92 → 70.80 | 75.06 → 78.41 |
+| MP3D `gZ6f7yhEvPG` | 819.11 → 53.00 | **15.45×** | 161 → 342 | 26.13 → 25.89 | 36.36 → 31.77 | 78.19 → 82.76 |
+| MP3D `HxpKQynjfin` | 845.26 → 96.43 | **8.77×** | 147 → 286 | 22.86 → 22.35 | 88.35 → 85.14 | 69.23 → 67.02 |
+| HM3D `HaxA7YrQdEC` | 897.26 → 89.15 | **10.06×** | 138 → 309 | 21.00 → 20.58 | 212.67 → 241.04 | 36.54 → 38.32 |
+| HM3D `BHXhpBwSMLh` | 867.38 → 77.69 | **11.16×** | 150 → 309 | 25.12 → 24.27 | 39.68 → 33.64 | 27.23 → 27.80 |
+
+The mapper processed more views on every scene. Quality varied by trajectory. For example, PSNR dropped on `room0`, mesh F1 fell on `HxpKQynjfin` and depth MAE rose on `HaxA7YrQdEC`. The paired results measure the entire active system.
+
+### All 24 scenes with v3
+
+These are absolute results for v3, including the eight paired scenes above. Only those eight have baseline runs. Each dataset row averages scenes equally. We report the additional Replica scene `office1` separately to preserve the original eight-scene group.
+
+| Dataset | Scenes | ms/update ↓ | Updates | PSNR (dB) ↑ | Depth MAE (mm) ↓ | F1 @ 2 cm (%) ↑ | Explored voxels (%) ↑ |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| Replica | 8 | 62.21 | 325.4 | 31.09 | 10.15 | 93.87 | 76.85 |
+| MP3D | 5 | 68.87 | 308.2 | 21.88 | 113.75 | 65.42 | 68.94 |
+| HM3D | 10 | 72.44 | 326.7 | 18.70 | 404.46 | 24.23 | 23.94 |
+| Replica · `office1` | 1 | 63.24 | 345.0 | 39.38 | 5.78 | 97.29 | 62.33 |
+
+The [quick-start commands](#quick-start) target `office0`. The expanded evaluation used larger buffers on other scenes. Seven HM3D scenes required a restart with 24-bit disk IDs, capacity for 5.12 million disks and 12 million disk–tile pairs. Limited test-camera coverage on HM3D makes the mesh and exploration metrics important when interpreting image quality.
+
+## Active exploration on Replica office0
 
 We ran each mapper once on the same RTX 3090 with seed 42 and a 300-second mission budget. Both used the same simulator, voxel map, candidate generator and confidence-based planner. The budget counts mapping, planning and simulated flight. Wall time includes checkpoints and excludes simulator startup and offline evaluation.
 

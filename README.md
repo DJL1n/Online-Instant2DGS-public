@@ -18,16 +18,24 @@ Online-Instant2DGS reconstructs surfaces from posed RGB-D frames in **25.25 ms/f
 
 Mean over eight Replica scenes on one RTX 3090 with fixed ground-truth poses. Timing covers mapping only and excludes tracking and mesh extraction. The [v3 benchmark](benchmarks/replica_8scene.csv) uses the original same-GPU baseline measurements. See [Table 1 of the v3 preprint](paper/Online-Instant2DGS-v3.pdf).
 
-## 15.46× faster map updates in ActiveGS
+## ActiveGS · 11.68× faster map updates across three datasets
 
-On Replica **office0**, ActiveGS with v3 mapped **2.13× as many views** (375 vs. 176) and travelled **2.37× as far** (176.7 vs. 74.6 m) in the same 300-second mission budget. Online-Instant2DGS v3 also reduced candidate-view rendering time from 2.214 to 0.522 ms (4.24×).
+With Online-Instant2DGS v3, ActiveGS averaged **318 updates instead of 151** per 300-second mission on eight paired scenes. Map updates were faster on all eight scenes. Mean mesh F1 increased on each dataset.
 
-| ActiveGS mapper | ms/update ↓ | Views ↑ | PSNR (dB) ↑ | Depth MAE (mm) ↓ | Mesh F1 @ 2 cm (%) ↑ | Wall time (s) ↓ |
+Each cell shows **original ActiveGS → ActiveGS with v3**. Scenes have equal weight. Speedup is the ratio of mean update times.
+
+| Dataset (scenes) | ms/update ↓ | Speedup | Updates ↑ | PSNR (dB) ↑ | Depth MAE (mm) ↓ | F1 @ 2 cm (%) ↑ |
 |:--|--:|--:|--:|--:|--:|--:|
-| Original | 782.14 | 176 | 36.58 | 5.748 | 97.620 | 303.03 |
-| **Online-Instant2DGS v3** | 50.58 | 375 | 38.94 | 4.115 | 97.934 | 292.03 |
+| Replica (3) | 817.19 → 60.49 | **13.51×** | 159.0 → 334.3 | 33.00 → 33.16 | 9.10 → 6.73 | 94.01 → 94.83 |
+| MP3D (3) | 841.79 → 76.27 | **11.04×** | 148.7 → 308.0 | 23.86 → 24.29 | 68.21 → 62.57 | 74.16 → 76.06 |
+| HM3D (2) | 882.32 → 83.42 | **10.58×** | 144.0 → 309.0 | 23.06 → 22.42 | 126.18 → 137.34 | 31.89 → 33.06 |
+| **All 8 scenes** | 842.70 → 72.14 | **11.68×** | 151.4 → 318.1 | 27.09 → 27.15 | 60.54 → 60.32 | 71.04 → 72.35 |
 
-One mission per mapper on one RTX 3090, with the same planner and seed. The agents followed different paths and collected different views, which also affects quality. The 300-second budget includes simulated travel. Wall-clock speedup was **1.038×**. [Protocol and matched-input replay](integrations/activegs/) · [Run ActiveGS](integrations/activegs/#quick-start)
+Each mapper ran once per scene on an RTX 3090 with the same confidence planner, start pose and seed (42). They chose different views. The budget includes simulated flight. Mean mission wall time was nearly unchanged (274.85 → 275.46 s). On HM3D, higher mesh F1 came with lower PSNR and higher depth error.
+
+[Eight paired scenes and 24-scene v3 results](integrations/activegs/#cross-dataset-results) · [Run the office0 example](integrations/activegs/#quick-start)
+
+### Replica office0
 
 **Same 176 RGB-D inputs.** In a separate replay on the original trajectory, v3 reduced mapping time from **137.21 s to 7.85 s (17.48×)**. PSNR rose from 36.46 to 38.72 dB and depth MAE fell from 5.81 to 4.50 mm.
 
@@ -38,7 +46,7 @@ One mission per mapper on one RTX 3090, with the same planner and seed. The agen
 | Project | Mapping support |
 |:--|:--|
 | [2DGS-SLAM](integrations/2dgs-slam/) | Replica comparison and RGB-D keyframe conversion |
-| [ActiveGS](integrations/activegs/) | Active exploration, fixed-trajectory replay and evaluation on Replica office0 |
+| [ActiveGS](integrations/activegs/) | Replica, MP3D and HM3D results · runnable office0 example |
 | [4DTAM](integrations/4dtam/) | Planned |
 | [GauS-SLAM](integrations/gaus-slam/) | Planned |
 
