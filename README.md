@@ -1,45 +1,40 @@
 # Online-Instant2DGS
 
-[![DOI for v3.0](https://zenodo.org/badge/DOI/10.5281/zenodo.25659551.svg)](https://doi.org/10.5281/zenodo.25659551)
+**Persistent, Oriented, and Transactional 2D Gaussian Splatting for High-Speed Online Surface Mapping**
 
-**Fast Online Surface Reconstruction with 2D Gaussian Splatting**
+[**Read the preprint (PDF)**](paper/Online-Instant2DGS-2026-12-30.pdf) · [Code v3.0](https://github.com/DJL1n/Online-Instant2DGS-public/tree/v3.0) · [Build and test](#build-and-test) · [Apache-2.0](LICENSE)
 
-[Preprint v3](paper/Online-Instant2DGS-v3.pdf) · [Per-scene results](benchmarks/replica_8scene.csv) · [Apache-2.0](LICENSE)
+**December 30, 2026 · Paper update.** On eight Replica scenes, Standard maps a frame in **18.14 ms** and Fast in **10.23 ms**. In closed-loop ActiveGS missions, the new mapper completes **2.14× as many updates** within the same time budget.
 
-## v3 · 16.31× faster mapping on Replica
+The tables below report the new preprint experiments. The public implementation, scripts and [benchmark CSV](benchmarks/replica_8scene.csv) remain at [v3.0](https://doi.org/10.5281/zenodo.25659551). The commands below reproduce the earlier [v3 protocol](paper/Online-Instant2DGS-v3.pdf).
 
-Online-Instant2DGS reconstructs surfaces from posed RGB-D frames in **25.25 ms/frame**, compared with **411.91 ms/frame** for 2DGS-SLAM under the same black background. That is **6.1% of the mapping time** with comparable mesh F1.
+## Fixed-pose mapping · 23.59× to 41.83× faster on Replica
 
-| Method | ms/frame ↓ | PSNR (dB) ↑ | Depth L1 (mm) ↓ | Mesh F1 (%) ↑ | Memory (MiB) ↓ |
-|:--|--:|--:|--:|--:|--:|
-| **Online-Instant2DGS (ours)** | **25.25** | **35.74** | **3.215** | **93.918** | **1,488** |
-| 2DGS-SLAM (black) | 411.91 | 29.05 | 7.936 | 93.602 | 5,223 |
-| 2DGS-SLAM (native white) | 414.16 | 27.85 | 8.127 | 93.540 | 5,163 |
+| Dataset | Mapper | ms/frame ↓ | Speedup | Final PSNR (dB) ↑ | Final depth L1 (mm) ↓ | Memory (MiB) ↓ |
+|:--|:--|--:|--:|--:|--:|--:|
+| Replica (8) | 2DGS-SLAM | 428.06 | 1.00× | 29.06 | 7.99 | 8,152 |
+| | Standard | 18.14 | **23.59×** | **37.82** | **2.24** | 1,732 |
+| | Fast | **10.23** | **41.83×** | 37.38 | 2.46 | 1,732 |
+| TUM RGB-D (3) | 2DGS-SLAM | 316.00 | 1.00× | 12.79 | 193.54 | 7,682 |
+| | Standard | 11.27 | **28.03×** | **16.75** | **44.35** | 1,558 |
+| | Fast | **4.08** | **77.50×** | 16.39 | 49.42 | 1,558 |
 
-Mean over eight Replica scenes on one RTX 3090 with fixed ground-truth poses. Timing covers mapping only and excludes tracking and mesh extraction. The [v3 benchmark](benchmarks/replica_8scene.csv) uses the original same-GPU baseline measurements. See [Table 1 of the v3 preprint](paper/Online-Instant2DGS-v3.pdf).
+[Table 1](paper/Online-Instant2DGS-2026-12-30.pdf#page=5) compares mapping on an RTX 3090 with ground-truth poses. Timing includes initialization and excludes tracking and meshing. Standard matches the baseline's 15 incremental steps. Fast uses 3–9. On Replica, immediate depth error increases by about 2 mm even as final depth improves.
 
-## ActiveGS · 11.68× faster map updates across three datasets
+## ActiveGS · 14.31× faster map updates across 23 scenes
 
-With Online-Instant2DGS v3, ActiveGS averaged **318 updates instead of 151** per 300-second mission on eight paired scenes. Map updates were faster on all eight scenes. Mean mesh F1 increased on each dataset.
+[Table 5](paper/Online-Instant2DGS-2026-12-30.pdf#page=7) compares **original ActiveGS → ActiveGS with our two-sided adapter**. Each 300 s mission includes mapping, planning and simulated travel. Speedup uses mean mapping time per update. Each scene has equal weight.
 
-Each cell shows **original ActiveGS → ActiveGS with v3**. Scenes have equal weight. Speedup is the ratio of mean update times.
-
-| Dataset (scenes) | ms/update ↓ | Speedup | Updates ↑ | PSNR (dB) ↑ | Depth MAE (mm) ↓ | F1 @ 2 cm (%) ↑ |
+| Dataset | ms/update ↓ | Speedup | Updates | PSNR (dB) ↑ | Depth MAE (mm) ↓ | F1 at 2 cm (%) ↑ |
 |:--|--:|--:|--:|--:|--:|--:|
-| Replica (3) | 817.19 → 60.49 | **13.51×** | 159.0 → 334.3 | 33.00 → 33.16 | 9.10 → 6.73 | 94.01 → 94.83 |
-| MP3D (3) | 841.79 → 76.27 | **11.04×** | 148.7 → 308.0 | 23.86 → 24.29 | 68.21 → 62.57 | 74.16 → 76.06 |
-| HM3D (2) | 882.32 → 83.42 | **10.58×** | 144.0 → 309.0 | 23.06 → 22.42 | 126.18 → 137.34 | 31.89 → 33.06 |
-| **All 8 scenes** | 842.70 → 72.14 | **11.68×** | 151.4 → 318.1 | 27.09 → 27.15 | 60.54 → 60.32 | 71.04 → 72.35 |
+| Replica (8) | 861.52 → 47.94 | **17.97×** | 147.9 → 347.1 | 32.65 → 34.54 | 8.10 → 6.61 | 93.97 → 94.66 |
+| MP3D (5) | 850.52 → 69.53 | **12.23×** | 145.8 → 292.8 | 23.72 → 25.99 | 89.35 → 76.78 | 64.13 → 68.78 |
+| HM3D (10) | 889.71 → 66.91 | **13.30×** | 139.5 → 284.0 | 20.54 → 22.79 | 321.09 → 190.72 | 24.03 → 26.90 |
+| **All 23** | **871.39 → 60.88** | **14.31×** | **143.8 → 307.9** | 25.44 → 27.57 | 161.85 → 101.91 | 57.08 → 59.57 |
 
-Each mapper ran once per scene on an RTX 3090 with the same confidence planner, start pose and seed (42). They chose different views. The budget includes simulated flight. Mean mission wall time was nearly unchanged (274.85 → 275.46 s). On HM3D, higher mesh F1 came with lower PSNR and higher depth error.
+The planner chose different trajectories for each mapper. Mean exploration rose from 51.82% to 53.90%, and PSNR improved in 20 of 23 scenes.
 
-[Eight paired scenes and 24-scene v3 results](integrations/activegs/#cross-dataset-results) · [Run the office0 example](integrations/activegs/#quick-start)
-
-### Replica office0
-
-**Same 176 RGB-D inputs.** In a separate replay on the original trajectory, v3 reduced mapping time from **137.21 s to 7.85 s (17.48×)**. PSNR rose from 36.46 to 38.72 dB and depth MAE fell from 5.81 to 4.50 mm.
-
-![ActiveGS on office0. At the 300-second checkpoint, v3 travelled 176.7 m versus 74.6 m and reached 38.94 versus 36.58 dB.](assets/activegs_office0.svg)
+[Earlier v3 results](integrations/activegs/#cross-dataset-results) · [Run the v3 office0 example](integrations/activegs/#quick-start)
 
 ## Integrations
 
@@ -106,7 +101,7 @@ Each run writes files under `outputs/<scene>/`. Rerunning a scene replaces its o
 - `expected.bin` contains the 200 expected-depth maps in mapping order as float32 values. Keep it until mesh evaluation finishes.
 - `visible.json` reports frustum-culled mesh metrics, including the ICP-aligned scores.
 
-The default backend reproduces the `Ours` rows. To run the [optional 2DGS-SLAM comparison](integrations/2dgs-slam/), install its extensions and pass `--backend pr-black` or `--backend pr-white` to `replica.py`.
+The default backend targets the v3 benchmark CSV. To run the [optional 2DGS-SLAM comparison](integrations/2dgs-slam/), install its extensions and pass `--backend pr-black` or `--backend pr-white` to `replica.py`.
 
 The benchmark uses 200 mapping frames and 200 interleaved test views, 300 initialization steps and 15 steps per subsequent update. Timing includes initialization. Memory is the largest end-of-frame driver sample. Depth L1 uses all pixels with ground-truth depth strictly between 0.1 and 8 m. TSDF fusion uses expected depth without an opacity cutoff. Mesh F1 uses a 5 cm threshold after frustum culling and 10 cm ICP alignment.
 
@@ -132,7 +127,7 @@ For external optimizers, [the API examples](tests/api.py) cover pose gradients, 
 
 ## Citation and acknowledgments
 
-If you use Online-Instant2DGS in your research, please cite our [preprint](paper/Online-Instant2DGS-v3.pdf) using [CITATION.cff](CITATION.cff). For the [v2 preprint](paper/Online-Instant2DGS-v2.pdf) and its software, use [the v2.0 Zenodo DOI](https://doi.org/10.5281/zenodo.25650278).
+If you use Online-Instant2DGS in your research, please cite our [preprint](paper/Online-Instant2DGS-2026-12-30.pdf) using [CITATION.cff](CITATION.cff). For the [v2 preprint](paper/Online-Instant2DGS-v2.pdf) and its software, use [the v2.0 Zenodo DOI](https://doi.org/10.5281/zenodo.25650278).
 
 Please also cite the following papers when your work builds on them.
 
