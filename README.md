@@ -1,5 +1,7 @@
 # Online-Instant2DGS
 
+[![Zenodo archive DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25792016.svg)](https://doi.org/10.5281/zenodo.25792016) · [December 30 release](https://github.com/DJL1n/Online-Instant2DGS-public/releases/tag/paper-2026-12-30)
+
 **Persistent, Oriented, and Transactional 2D Gaussian Splatting for High-Speed Online Surface Mapping**
 
 [**Read the preprint (PDF)**](paper/Online-Instant2DGS-2026-12-30.pdf) · [Code v3.0](https://github.com/DJL1n/Online-Instant2DGS-public/tree/v3.0) · [Build and test](#build-and-test) · [Apache-2.0](LICENSE)
