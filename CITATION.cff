@@ -12,12 +12,14 @@ license: Apache-2.0
 repository-code: https://github.com/DJL1n/Online-Instant2DGS-public
 url: https://github.com/DJL1n/Online-Instant2DGS-public
 preferred-citation:
-  type: unpublished
+  type: article
+  journal: arXiv
   title: "Online-Instant2DGS: Persistent, Oriented, and Transactional 2D Gaussian Splatting for High-Speed Online Surface Mapping"
   authors:
     - family-names: Dai
       given-names: Junlin
       affiliation: University of Chinese Academy of Sciences (UCAS)
   year: 2026
-  notes: "December 2026 preprint, public code v3.0"
-  url: https://github.com/DJL1n/Online-Instant2DGS-public/blob/paper-2026-12-30/paper/Online-Instant2DGS-2026-12-30.pdf
+  volume: "abs/2612.49609"
+  doi: "10.48550/arXiv.2612.49609"
+  url: https://arxiv.org/abs/2612.49609

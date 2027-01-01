@@ -1,14 +1,14 @@
 # Online-Instant2DGS
 
-[![Zenodo archive DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25792016.svg)](https://doi.org/10.5281/zenodo.25792016) · [December 30 release](https://github.com/DJL1n/Online-Instant2DGS-public/releases/tag/paper-2026-12-30)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.49609-b31b1b.svg)](https://arxiv.org/abs/2612.49609) · [![Zenodo archive DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25792016.svg)](https://doi.org/10.5281/zenodo.25792016)
 
 **Persistent, Oriented, and Transactional 2D Gaussian Splatting for High-Speed Online Surface Mapping**
 
-[**Read the preprint (PDF)**](paper/Online-Instant2DGS-2026-12-30.pdf) · [Code v3.0](https://github.com/DJL1n/Online-Instant2DGS-public/tree/v3.0) · [Build and test](#build-and-test) · [Apache-2.0](LICENSE)
+[**Read the paper on arXiv**](https://arxiv.org/abs/2612.49609) · [Code v3.0](https://github.com/DJL1n/Online-Instant2DGS-public/tree/v3.0) · [Build and test](#build-and-test) · [Apache-2.0](LICENSE)
 
-**December 30, 2026 · Paper update.** On eight Replica scenes, Standard maps a frame in **18.14 ms** and Fast in **10.23 ms**. In closed-loop ActiveGS missions, the new mapper completes **2.14× as many updates** within the same time budget.
+**arXiv v1 results.** On eight Replica scenes, Standard maps a frame in **18.14 ms** and Fast in **10.23 ms**. In closed-loop ActiveGS missions, the new mapper completes **2.14× as many updates** within the same time budget.
 
-The tables below report the new preprint experiments. The public implementation, scripts and [benchmark CSV](benchmarks/replica_8scene.csv) remain at [v3.0](https://doi.org/10.5281/zenodo.25659551). The commands below reproduce the earlier [v3 protocol](paper/Online-Instant2DGS-v3.pdf).
+The tables below report the experiments in arXiv v1. The public implementation, scripts and [benchmark CSV](benchmarks/replica_8scene.csv) remain at [v3.0](https://doi.org/10.5281/zenodo.25659551). The commands below reproduce the earlier [v3 protocol](https://github.com/DJL1n/Online-Instant2DGS-public/releases/tag/v3.0).
 
 ## Fixed-pose mapping · 23.59× to 41.83× faster on Replica
 
@@ -21,11 +21,11 @@ The tables below report the new preprint experiments. The public implementation,
 | | Standard | 11.27 | **28.03×** | **16.75** | **44.35** | 1,558 |
 | | Fast | **4.08** | **77.50×** | 16.39 | 49.42 | 1,558 |
 
-[Table 1](paper/Online-Instant2DGS-2026-12-30.pdf#page=5) compares mapping on an RTX 3090 with ground-truth poses. Timing includes initialization and excludes tracking and meshing. Standard matches the baseline's 15 incremental steps. Fast uses 3–9. On Replica, immediate depth error increases by about 2 mm even as final depth improves.
+[Table 1](https://arxiv.org/pdf/2612.49609v1#page=5) compares mapping on an RTX 3090 with ground-truth poses. Timing includes initialization and excludes tracking and meshing. Standard matches the baseline's 15 incremental steps. Fast uses 3–9. On Replica, immediate depth error increases by about 2 mm even as final depth improves.
 
 ## ActiveGS · 14.31× faster map updates across 23 scenes
 
-[Table 5](paper/Online-Instant2DGS-2026-12-30.pdf#page=7) compares **original ActiveGS → ActiveGS with our two-sided adapter**. Each 300 s mission includes mapping, planning and simulated travel. Speedup uses mean mapping time per update. Each scene has equal weight.
+[Table 5](https://arxiv.org/pdf/2612.49609v1#page=7) compares **original ActiveGS → ActiveGS with our two-sided adapter**. Each 300 s mission includes mapping, planning and simulated travel. Speedup uses mean mapping time per update. Each scene has equal weight.
 
 | Dataset | ms/update ↓ | Speedup | Updates | PSNR (dB) ↑ | Depth MAE (mm) ↓ | F1 at 2 cm (%) ↑ |
 |:--|--:|--:|--:|--:|--:|--:|
@@ -129,7 +129,7 @@ For external optimizers, [the API examples](tests/api.py) cover pose gradients, 
 
 ## Citation and acknowledgments
 
-If you use Online-Instant2DGS in your research, please cite our [preprint](paper/Online-Instant2DGS-2026-12-30.pdf) using [CITATION.cff](CITATION.cff). For the [v2 preprint](paper/Online-Instant2DGS-v2.pdf) and its software, use [the v2.0 Zenodo DOI](https://doi.org/10.5281/zenodo.25650278).
+If you use Online-Instant2DGS, please cite [arXiv:2612.49609](https://arxiv.org/abs/2612.49609) using [CITATION.cff](CITATION.cff). The [v2.0 archive](https://doi.org/10.5281/zenodo.25650278) preserves the earlier paper and software.
 
 Please also cite the following papers when your work builds on them.
 
